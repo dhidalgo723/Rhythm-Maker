@@ -49,6 +49,25 @@ func _ready() -> void:
 	# La grabacion arranca tras la cuenta atras: si empieza de golpe no da
 	# tiempo a colocar las manos y las primeras notas salen siempre tarde.
 	_status_label.text = Lang.t("Prepárate...")
+	_build_touch()
+
+
+## Movil: una columna de pantalla por pad, de arriba abajo. El boton de
+## cancelar / detener se pulsa por aqui para que funcione aunque otro dedo
+## este manteniendo un carril.
+func _build_touch() -> void:
+	if not Mobile.touch:
+		return
+	var touch := TouchControls.new()
+	touch.columns = func() -> Array[float]:
+		var xs: Array[float] = []
+		for lane in Lanes.DISPLAY_ORDER:
+			xs.append(_pads[lane].get_global_rect().get_center().x)
+		return xs
+	touch.active = func() -> bool: return _rec != null and _rec.is_recording()
+	add_child(touch)
+	move_child(touch, 1)   # detras de la interfaz, delante del fondo
+	touch.add_button(_action_btn, _on_action_pressed)
 
 
 func _build_ui() -> void:
@@ -129,6 +148,7 @@ func _build_ui() -> void:
 		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.add_theme_font_size_override("font_size", 13)
 		key.modulate = Color(1, 1, 1, 0.7)
+		key.visible = not Mobile.touch   # en el movil se toca el pad, no hay tecla
 		layout.add_child(key)
 
 		pads.add_child(pad)
@@ -148,7 +168,7 @@ func _build_ui() -> void:
 	root.add_child(_countdown)
 
 	_action_btn = Button.new()
-	_action_btn.text = Lang.t("Cancelar  (Esc)")
+	_action_btn.text = Lang.t("Cancelar") if Mobile.touch else Lang.t("Cancelar  (Esc)")
 	_action_btn.theme_type_variation = "BigButton"
 	_action_btn.custom_minimum_size = Vector2(300, 52)
 	_action_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -191,7 +211,8 @@ func _process(delta: float) -> void:
 			_started = true
 			_rec.start(Session.audio_stream, Session.audio_path)
 			_status_label.text = Lang.t("GRABANDO - toca las flechas al ritmo")
-			_action_btn.text = Lang.t("Detener y guardar  (Esc)")
+			_action_btn.text = Lang.t("Detener y guardar") if Mobile.touch \
+				else Lang.t("Detener y guardar  (Esc)")
 		else:
 			_countdown.text = str(ceili(_countdown_left))
 		return

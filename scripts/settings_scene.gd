@@ -195,7 +195,8 @@ func _build_controls() -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 6)
 	box.add_child(_center_label(
-		Lang.t("Pulsa un hueco y después la tecla que quieras. Esc cancela."), 13))
+		Lang.t("En el móvil se juega tocando los carriles. Con un teclado conectado, toca un hueco y pulsa la tecla.")
+		if Mobile.touch else Lang.t("Pulsa un hueco y después la tecla que quieras. Esc cancela."), 13))
 	box.add_child(_build_grid())
 	box.add_child(_spacer(4))
 	for slot in Settings.SLOT_COUNT:
@@ -384,7 +385,8 @@ func _build_info(tab: Tab) -> Control:
 	text.add_theme_font_size_override("normal_font_size", 14)
 	scroll.add_child(text)
 
-	var hint := _center_label(Lang.t("Av Pág / Re Pág o la rueda del ratón para desplazar el texto"), 12)
+	var hint := _center_label(Lang.t("Desliza el dedo sobre el texto para desplazarlo") if Mobile.touch
+		else Lang.t("Av Pág / Re Pág o la rueda del ratón para desplazar el texto"), 12)
 	hint.modulate = Color(1, 1, 1, 0.55)
 	right.add_child(hint)
 	_info_views[tab] = {"categories": categories, "buttons": buttons, "scroll": scroll, "text": text}

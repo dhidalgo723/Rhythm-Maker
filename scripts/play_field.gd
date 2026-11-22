@@ -111,6 +111,17 @@ func lane_x(lane: int) -> float:
 	return (size.x - total) * 0.5 + _slot_pos[lane] * (LANE_W + LANE_GAP) + LANE_W * 0.5
 
 
+## Centros x globales de las posiciones en pantalla sin efectos de jefe (las
+## columnas tactiles: no se mueven con la Inversion, igual que las teclas).
+func base_columns() -> Array[float]:
+	var total := Lanes.COUNT * LANE_W + (Lanes.COUNT - 1) * LANE_GAP
+	var x0 := global_position.x + (size.x - total) * 0.5 + LANE_W * 0.5
+	var out: Array[float] = []
+	for i in Lanes.COUNT:
+		out.append(x0 + i * (LANE_W + LANE_GAP))
+	return out
+
+
 func _playing() -> bool:
 	return manager != null and manager.is_active()
 

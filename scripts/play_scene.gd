@@ -24,6 +24,9 @@ var _results_title: Label
 var _pause_panel: PanelContainer
 var _resume_btn: Button
 var _retry_btn: Button
+## Movil: carriles tactiles y botones de pausa / mejora (null en el PC).
+var _touch: TouchControls
+var _pause_btn: Button
 
 var _entry: SongEntry
 var _stream: AudioStream
@@ -108,6 +111,50 @@ func _ready() -> void:
 		_pm.message.connect(_show_message)
 		if not Session.free_abilities.is_empty():
 			_build_free_abilities_column()
+	_build_touch()
+
+
+## Movil: los dedos hacen de teclas. Las columnas se dibujan detras de las
+## notas; los botones, encima de todo.
+func _build_touch() -> void:
+	if not Mobile.touch:
+		return
+	_touch = TouchControls.new()
+	_touch.columns = _field.base_columns
+	_touch.top_y = PlayField.TOP_MARGIN
+	_touch.active = func() -> bool: return _started and not _paused and not _results.visible
+	add_child(_touch)
+	move_child(_touch, _field.get_index())
+
+	# Pausa: arriba a la derecha, en la fila del HUD (que le deja hueco).
+	_pause_btn = Button.new()
+	_pause_btn.text = "II"
+	_pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_pause_btn.offset_left = -70
+	_pause_btn.offset_right = -12
+	_pause_btn.offset_top = 6
+	_pause_btn.offset_bottom = 52
+	_pause_btn.add_theme_font_size_override("font_size", 22)
+	add_child(_pause_btn)
+	_touch.add_button(_pause_btn, _on_cancel)
+
+	# Mejora de la ranura (Intro / Shift en el PC): arriba a la izquierda,
+	# lejos de donde descansan los pulgares para no gastarla sin querer.
+	var run: RogueRun = Session.rogue_run
+	if _prepared != null and run != null and run.slot_id != "" \
+			and not RogueRuntime._is_passive(run.slot_id):
+		var up := Button.new()
+		up.text = Lang.t("MEJORA")
+		up.theme_type_variation = "BigButton"
+		up.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		up.offset_left = 16
+		up.offset_right = SIDE_COLUMN_W - 16
+		up.offset_top = 100
+		up.offset_bottom = 156
+		add_child(up)
+		_touch.add_button(up, func() -> void:
+			TouchControls.send_action(RogueRuntime.ACTION, true)
+			TouchControls.send_action(RogueRuntime.ACTION, false))
 
 
 ## Juego Libre con habilidades: se aplican igual que en el roguelike, sobre una
@@ -178,7 +225,7 @@ func _build_ui() -> void:
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_top = 8
 	top.offset_left = 16
-	top.offset_right = -16
+	top.offset_right = -84 if Mobile.touch else -16   # hueco para el boton de pausa
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
 
@@ -239,7 +286,8 @@ func _build_ui() -> void:
 	_countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_countdown)
 
-	var hint := _mk_label(Lang.t("%s   -   Esc para pausar") % Lanes.keys_hint(), 14)
+	var hint := _mk_label(Lang.t("Toca tu carril   -   II para pausar") if Mobile.touch
+		else Lang.t("%s   -   Esc para pausar") % Lanes.keys_hint(), 14)
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.offset_top = -30
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -312,7 +360,7 @@ func _build_pause_panel() -> void:
 		box.add_child(_plank(Lang.t("Reintentar"), _retry))
 		box.add_child(_plank(Lang.t("Salir a la lista"), _leave))
 
-	var hint := _mk_label(Lang.t("Esc para reanudar"), 13)
+	var hint := _mk_label(Lang.t("II para reanudar") if Mobile.touch else Lang.t("Esc para reanudar"), 13)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
 	box.add_child(hint)
@@ -479,8 +527,7 @@ func _show_rogue_results(lost: bool) -> void:
 			_results_title.add_theme_color_override("font_color", Color("f9393f"))
 			_retry_btn.text = Lang.t("Volver al roguelike")
 	_results_text.text = "[center]%s[/center]" % "\n".join(lines)
-	_results.visible = true
-	_retry_btn.grab_focus()
+	_show_results_panel()
 
 
 func _continue_rogue() -> void:
@@ -519,7 +566,13 @@ func _show_results(title: String, color: Color) -> void:
 	lines.append(Lang.t("Precisión: %.1f%%") % _pm.accuracy())
 	lines.append(Lang.t("Notas del chart: %d") % _pm.total_notes())
 	_results_text.text = "[center]%s[/center]" % "\n".join(lines)
+	_show_results_panel()
+
+
+func _show_results_panel() -> void:
 	_results.visible = true
+	if _pause_btn != null:
+		_pause_btn.visible = false
 	# Partida acabada: ya no hay carriles que proteger, se navega con teclado.
 	_retry_btn.grab_focus()
 
@@ -528,6 +581,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
+	_on_cancel()
+
+
+## Esc, el gesto "atras" del movil o el boton de pausa.
+func _on_cancel() -> void:
 	# En el roguelike, Esc durante la cuenta atras no hace nada: los
 	# consumibles ya se gastaron al preparar la cancion y salir los perderia.
 	if _prepared != null and not _started and not _results.visible:

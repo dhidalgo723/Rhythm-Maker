@@ -110,7 +110,8 @@ static func rules_lines() -> Array[String]:
 			int(MIN_ACCURACY), int(FINAL_MIN_ACCURACY)],
 		Lang.t("• Si acabas por debajo, la partida vuelve a empezar desde cero."),
 		Lang.t("• Al pasar una canción ganas dinero según cuánto superaste esa precisión, y entras a la venta de garaje."),
-		Lang.t("• Tienes 1 ranura de mejora: se activa con Intro o Shift izquierdo, una vez por canción."),
+		Lang.t("• Tienes 1 ranura de mejora: se activa con el botón MEJORA, una vez por canción.") if Mobile.touch
+			else Lang.t("• Tienes 1 ranura de mejora: se activa con Intro o Shift izquierdo, una vez por canción."),
 		Lang.t("• Las habilidades de los jefes pequeños y medianos se ven desde el principio; las de los grandes y el Jefe, al empezar la canción."),
 	]
 

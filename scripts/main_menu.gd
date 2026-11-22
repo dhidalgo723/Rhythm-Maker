@@ -64,8 +64,11 @@ func _ready() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
 	info.add_theme_font_size_override("font_size", 14)
-	info.text = Lang.t("%d grabaciones   -   teclas %s   -   W/S o flechas para moverte, Intro para elegir") % [
-		Library.list_songs().size(), Lanes.keys_hint()]
+	if Mobile.touch:
+		info.text = Lang.t("%d grabaciones") % Library.list_songs().size()
+	else:
+		info.text = Lang.t("%d grabaciones   -   teclas %s   -   W/S o flechas para moverte, Intro para elegir") % [
+			Library.list_songs().size(), Lanes.keys_hint()]
 	root.add_child(_spacer(8))
 	root.add_child(info)
 

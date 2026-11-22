@@ -15,6 +15,7 @@ var _result_label: Label
 var _detail_label: Label
 var _start_btn: Button
 var _save_btn: Button
+var _back_btn: Button
 
 ## Segundos que le quedan al destello del beat.
 var _flash := 0.0
@@ -33,6 +34,19 @@ func _ready() -> void:
 
 	_refresh()
 	_start_btn.grab_focus.call_deferred()
+	_build_touch()
+
+
+## Movil: mientras se mide, cualquier toque en la pantalla cuenta (salvo en
+## Volver, que se pulsa por aqui para no contar como toque).
+func _build_touch() -> void:
+	if not Mobile.touch:
+		return
+	var touch := TouchControls.new()
+	touch.tap_anywhere = true
+	touch.active = func() -> bool: return _cal != null and _cal.is_running()
+	add_child(touch)
+	touch.add_button(_back_btn, _go_back)
 
 
 func _build_ui() -> void:
@@ -51,7 +65,8 @@ func _build_ui() -> void:
 	title.add_theme_color_override("font_color", GuiTheme.TEXT_FOCUS)
 	root.add_child(title)
 	_instructions = _label(
-		Lang.t("Toca ESPACIO (o cualquier flecha del juego) justo cuando oigas cada click."), 15)
+		Lang.t("Toca la pantalla justo cuando oigas cada click.") if Mobile.touch
+		else Lang.t("Toca ESPACIO (o cualquier flecha del juego) justo cuando oigas cada click."), 15)
 	root.add_child(_instructions)
 	root.add_child(_label(
 		Lang.t("Los primeros %d clicks son solo para coger el ritmo, no cuentan.")
@@ -92,9 +107,9 @@ func _build_ui() -> void:
 	_save_btn.pressed.connect(_on_save)
 	root.add_child(_save_btn)
 
-	var back := _button(Lang.t("Volver"), Vector2(200, 38))
-	back.pressed.connect(_go_back)
-	root.add_child(back)
+	_back_btn = _button(Lang.t("Volver"), Vector2(200, 38))
+	_back_btn.pressed.connect(_go_back)
+	root.add_child(_back_btn)
 
 
 static func _label(text: String, font_size: int) -> Label:

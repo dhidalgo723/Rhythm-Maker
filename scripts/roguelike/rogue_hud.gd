@@ -142,7 +142,14 @@ func _refresh_slot() -> void:
 		_slot_hint.text = Lang.t("Se activa solo")
 	else:
 		_slot_label.text = Lang.t("Ranura: %s") % runtime.slot_name()
-		_slot_hint.text = Lang.t("Intro o Shift izq. — %d uso(s)") % runtime.uses_left
+		_slot_hint.text = _use_hint()
+
+
+## Como se activa la ranura y cuantos usos quedan.
+func _use_hint() -> String:
+	if Mobile.touch:
+		return Lang.t("Botón MEJORA — %d uso(s)") % runtime.uses_left
+	return Lang.t("Intro o Shift izq. — %d uso(s)") % runtime.uses_left
 
 
 func _process(delta: float) -> void:
@@ -170,7 +177,7 @@ func _process(delta: float) -> void:
 	_effects_label.text = "\n".join(lines)
 	if runtime.run.slot_id != "" and not RogueRuntime._is_passive(runtime.run.slot_id):
 		_slot_hint.text = Lang.t("¡Bloqueada!") if runtime.slot_blocked() \
-			else Lang.t("Intro o Shift izq. — %d uso(s)") % runtime.uses_left
+			else _use_hint()
 
 	if _notice_left > 0.0:
 		_notice_left -= delta

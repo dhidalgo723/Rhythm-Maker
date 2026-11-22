@@ -464,4 +464,20 @@ const TEXT := {
 	"Salsa": "Salsa",
 	"Experimental": "Experimental",
 	"Dubstep": "Dubstep",
+
+	# --- Movil (controles tactiles) ---
+	"%d grabaciones": "%d recordings",
+	"Toca tu carril   -   II para pausar": "Tap your lane   -   II to pause",
+	"II para reanudar": "II to resume",
+	"MEJORA": "UPGRADE",
+	"Botón MEJORA — %d uso(s)": "UPGRADE button — %d use(s)",
+	"• Tienes 1 ranura de mejora: se activa con el botón MEJORA, una vez por canción.":
+		"• You have 1 upgrade slot: use it with the UPGRADE button, once per song.",
+	"%d monedas — toca otra vez para comprar": "%d coins — tap again to buy",
+	"Detener y guardar": "Stop and save",
+	"Toca la pantalla justo cuando oigas cada click.": "Tap the screen right when you hear each click.",
+	"Toca para marcar o desmarcar. Puedes poner tantas como quieras.": "Tap to tick or untick. Add as many as you like.",
+	"En el móvil se juega tocando los carriles. Con un teclado conectado, toca un hueco y pulsa la tecla.":
+		"On mobile you play by tapping the lanes. With a keyboard connected, tap a slot and press the key.",
+	"Desliza el dedo sobre el texto para desplazarlo": "Swipe the text to scroll it",
 }

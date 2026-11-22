@@ -10,10 +10,11 @@ config_version=5
 
 [application]
 
-config/name="Beat Drop"
+config/name="Beat Drop Phone"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
+config/quit_on_go_back=false
 
 [autoload]
 
@@ -22,6 +23,11 @@ Session="*res://scripts/session.gd"
 Library="*res://scripts/song_library.gd"
 Gui="*res://scripts/gui.gd"
 Music="*res://scripts/music.gd"
+Mobile="*res://scripts/mobile.gd"
+
+[display]
+
+window/handheld/orientation=4
 
 [input]
 

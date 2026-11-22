@@ -55,6 +55,8 @@ var _abandon_btn: Button
 var _lane_picker: PanelContainer
 var _picker_offer := -1
 var _abandon_armed := false
+## Movil: caja tocada una vez (lista para comprar con el segundo toque).
+var _touch_armed := -1
 
 
 func _ready() -> void:
@@ -261,7 +263,8 @@ func _show_offer(i: int) -> void:
 	elif price > _run.money:
 		_info_price.text = Lang.t("%d monedas — no te llega") % price
 	else:
-		_info_price.text = Lang.t("%d monedas — Intro para comprar") % price
+		_info_price.text = Lang.t("%d monedas — toca otra vez para comprar") % price if Mobile.touch \
+			else Lang.t("%d monedas — Intro para comprar") % price
 
 
 func _show_summary() -> void:
@@ -295,6 +298,12 @@ func _inventory_text() -> String:
 # ---------------------------------------------------------------- Comprar
 
 func _on_box_pressed(i: int) -> void:
+	# En el movil no hay "pasar el raton por encima": el primer toque solo
+	# ensena lo que hay en la caja, y el segundo la compra.
+	if Mobile.touch and _touch_armed != i:
+		_touch_armed = i
+		_show_offer(i)
+		return
 	var offer: Dictionary = _run.offers[i]
 	if offer["id"] == "":
 		_status.text = Lang.t("Esta caja está vacía")

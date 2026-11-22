@@ -32,13 +32,13 @@
 	},
 	{
 	  "id": "pequeno_experimental",
-	  "title": "Descending Piano - Experimental",
+	  "title": "Bemol Mayor - Experimental",
 	  "size": "small",
 	  "chart": "songs/pequeno_experimental.chart.json"
 	},
 	{
 	  "id": "pequeno_rap",
-	  "title": "Raw Cassette Grain - Rap",
+	  "title": "Bitbox - Rap",
 	  "size": "small",
 	  "chart": "songs/pequeno_rap.chart.json"
 	},
@@ -133,7 +133,7 @@
 	},
 	{
 	  "id": "final_experimental",
-	  "title": "Arcade Dreams - Experimental",
+	  "title": "ArcaDreams - Experimental",
 	  "size": "boss",
 	  "combo": "experimental",
 	  "chart": "songs/final_experimental.chart.json"

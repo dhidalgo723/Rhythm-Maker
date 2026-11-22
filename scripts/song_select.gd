@@ -255,7 +255,8 @@ func _open_choice() -> void:
 func _open_abilities() -> void:
 	var box := _open_overlay()
 	box.add_child(_title(Lang.t("ELIGE LAS HABILIDADES"), 24))
-	var hint := _title(Lang.t("Intro para marcar o desmarcar. Puedes poner tantas como quieras."), 13)
+	var hint := _title(Lang.t("Toca para marcar o desmarcar. Puedes poner tantas como quieras.") if Mobile.touch
+		else Lang.t("Intro para marcar o desmarcar. Puedes poner tantas como quieras."), 13)
 	hint.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
 	box.add_child(hint)
 
