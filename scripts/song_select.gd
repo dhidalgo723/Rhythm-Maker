@@ -1,7 +1,9 @@
 extends Control
 
-## Juego Libre: lista de grabaciones. Al elegir una se pregunta si jugarla tal
-## cual o con habilidades de jefe, y en ese caso cuales (tantas como se quiera).
+## Juego Libre, en dos apartados:
+##   - Jefes: los jefes finales del roguelike, con su cancion y sus habilidades.
+##   - Tus Creaciones: tus grabaciones. Al elegir una se pregunta si jugarla tal
+##     cual o con habilidades de jefe, y en ese caso cuales.
 
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 const PLAY_SCENE := "res://scenes/play_scene.tscn"
@@ -23,6 +25,12 @@ var _ability_buttons := {}
 var _picked := {}
 var _play_btn: Button
 var _ability_desc: Label
+var _title_label: Label
+var _speed_row: Control
+## Canciones del roguelike (para el apartado Jefes), cargadas al abrirlo.
+var _pool: RoguePool
+## La ventana abierta es la de elegir apartado.
+var _choosing_section := false
 
 
 func _ready() -> void:
@@ -47,7 +55,7 @@ func _ready() -> void:
 	margin.add_child(root)
 
 	var title := Label.new()
-	title.text = Lang.t("ELIGE UNA GRABACIÓN")
+	_title_label = title
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", GuiTheme.TEXT_FOCUS)
@@ -76,6 +84,7 @@ func _ready() -> void:
 	scroll.add_child(_list)
 
 	var speed_row := HBoxContainer.new()
+	_speed_row = speed_row
 	speed_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	speed_row.add_theme_constant_override("separation", 10)
 	root.add_child(speed_row)
@@ -95,12 +104,50 @@ func _ready() -> void:
 	speed_row.add_child(speed)
 
 	_back = Button.new()
-	_back.text = Lang.t("Volver al menú")
+	_back.text = Lang.t("Volver")
 	_back.custom_minimum_size = Vector2(220, 40)
 	_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_back.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
+	_back.pressed.connect(_open_sections)
 	root.add_child(_back)
 
+	if Session.free_section in ["bosses", "creations"]:
+		_show_section(Session.free_section)
+	else:
+		_open_sections()
+
+
+# ---------------------------------------------------------------- Apartados
+
+## Primera pantalla: Jefes o Tus Creaciones.
+func _open_sections() -> void:
+	Session.free_section = ""
+	var box := _open_overlay()
+	_choosing_section = true
+	box.add_child(_title(Lang.t("JUEGO LIBRE"), 32))
+	var bosses := _big(Lang.t("JEFES"))
+	bosses.pressed.connect(_show_section.bind("bosses"))
+	box.add_child(bosses)
+	box.add_child(_title(Lang.t("Juega a todos los jefes finales"), 13))
+	var mine := _big(Lang.t("TUS CREACIONES"))
+	mine.pressed.connect(_show_section.bind("creations"))
+	box.add_child(mine)
+	box.add_child(_title(Lang.t("Las canciones que has grabado tú"), 13))
+	var back := Button.new()
+	back.text = Lang.t("Volver al menú")
+	back.custom_minimum_size = Vector2(220, 40)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
+	box.add_child(back)
+	bosses.grab_focus.call_deferred()
+
+
+func _show_section(section: String) -> void:
+	Session.free_section = section
+	_close_overlay()
+	var bosses := section == "bosses"
+	_title_label.text = Lang.t("JEFES") if bosses else Lang.t("TUS CREACIONES")
+	# Los jefes van a la velocidad del roguelike, no a la tuya.
+	_speed_row.visible = not bosses
 	_refresh()
 
 
@@ -113,8 +160,12 @@ static func _lead_text() -> String:
 func _refresh() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	if Session.free_section == "bosses":
+		_fill_bosses()
+		return
 
 	var songs := Library.list_songs()
+	_empty.text = Lang.t("No hay grabaciones todavía.\nVe a MODO EDICIÓN para crear una.")
 	_empty.visible = songs.is_empty()
 
 	var first: Button = null
@@ -155,6 +206,48 @@ func _refresh() -> void:
 	target.grab_focus.call_deferred()
 
 
+## Un boton por jefe final: su combinacion, su cancion y sus habilidades.
+func _fill_bosses() -> void:
+	if _pool == null:
+		_pool = RoguePool.load_pool()
+	_empty.visible = false
+	var first: Button = null
+	for combo: String in RogueCatalog.FINAL_COMBOS:
+		var options := _pool.songs_for_combo(combo)
+		if options.is_empty():
+			continue
+		var song: Dictionary = options[0]
+		var entry: SongEntry = song["entry"]
+		# Las de prueba se cortan a lo que dura un Jefe, como en el roguelike.
+		if bool(song["cut"]) and entry.chart.end_ms <= 0:
+			entry.chart.end_ms = int(RogueCatalog.SIZE_SPECS[RogueCatalog.Size.FINAL]["duration_ms"])
+		var names: Array[String] = []
+		for id in RogueCatalog.FINAL_COMBOS[combo]["abilities"]:
+			names.append(RogueCatalog.ability_name(id))
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 70)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = "  %s   -   %s\n  %s" % [Lang.t("Jefe Final: %s") % RogueCatalog.combo_name(combo),
+			str(song["title"]), " · ".join(names)]
+		b.pressed.connect(_start_boss.bind(combo, entry))
+		_list.add_child(b)
+		if first == null:
+			first = b
+	if first == null:
+		_empty.visible = true
+		_empty.text = Lang.t("No hay canciones de jefe.")
+	var target := first if first != null else _back
+	target.grab_focus.call_deferred()
+
+
+func _start_boss(combo: String, entry: SongEntry) -> void:
+	Session.selected_song = entry
+	Session.free_abilities.assign(RogueCatalog.FINAL_COMBOS[combo]["abilities"])
+	Session.free_boss = combo
+	get_tree().change_scene_to_file(PLAY_SCENE)
+
+
 func _on_play(entry: SongEntry) -> void:
 	_entry = entry
 	_open_choice()
@@ -163,6 +256,7 @@ func _on_play(entry: SongEntry) -> void:
 func _start(abilities: Array[String]) -> void:
 	Session.selected_song = _entry
 	Session.free_abilities = abilities
+	Session.free_boss = ""
 	get_tree().change_scene_to_file(PLAY_SCENE)
 
 
@@ -172,6 +266,7 @@ func _start(abilities: Array[String]) -> void:
 ## escape a ella). Devuelve la columna donde poner el contenido.
 func _open_overlay() -> VBoxContainer:
 	_close_overlay()
+	_choosing_section = false
 	_main.visible = false
 	_overlay = CenterContainer.new()
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -397,7 +492,9 @@ func _on_delete(entry: SongEntry) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if _overlay != null:
+		if _overlay != null and _choosing_section:
+			get_tree().change_scene_to_file(MENU_SCENE)
+		elif _overlay != null:
 			_back_to_list()
 		else:
-			get_tree().change_scene_to_file(MENU_SCENE)
+			_open_sections()

@@ -13,6 +13,9 @@ var _pool: RoguePool
 
 func _ready() -> void:
 	AudioServer.set_bus_mute(0, true)
+	# Los numeros de abajo son con los 5 carriles y las notas tal cual.
+	Settings.difficulty = "dificil"
+	Settings.snap_to_tempo = false
 	_pool = RoguePool.load_pool()
 
 	_test_sequence()
@@ -26,6 +29,8 @@ func _ready() -> void:
 	_test_shop()
 	_test_every_ability()
 	await _test_every_slot()
+	_test_modes()
+	_test_snap()
 	_test_full_run()
 
 	print("SMOKE TEST %s" % ("FAIL" if _failed else "OK"))
@@ -69,7 +74,7 @@ func _test_sequence() -> void:
 
 	_check(is_equal_approx(RogueCatalog.MIN_ACCURACY, 70.0), "se pierde por debajo del 70% de precision")
 	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, []), 85.0), "en el Jefe, por debajo del 85%")
-	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, ["cuerdas"]), 82.0),
+	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, ["cuerdas"]), 75.0),
 		"las Cuerdas tambien bajan la del Jefe")
 	# Lo que se pidio para cada tamano: duracion, notas (de prueba) y velocidad.
 	var asked := {
@@ -181,10 +186,14 @@ func _test_consumables() -> void:
 	run.current_boss().abilities.assign(["ventana_estrecha"])
 	run.pending.assign(["cuerdas", "contrato", "ensayo", "grabadora", "cascos_rotos", "soborno"])
 	var p := run.prepare_song()
-	_check(is_equal_approx(p.min_accuracy, 70.0 - 3.0 + 5.0),
-		"Cuerdas -3%% y Contrato +5%% a la precision minima (%.1f)" % p.min_accuracy)
+	_check(is_equal_approx(p.min_accuracy, 70.0 - 10.0 + 5.0),
+		"Cuerdas -10%% y Contrato +5%% a la precision minima (%.1f)" % p.min_accuracy)
 	_check(is_equal_approx(p.money_mult, 2.0), "Contrato: dinero x2")
-	_check(p.rules.risk_free_until_ms == 15000.0, "Ensayo: 15 s sin riesgo")
+	var first_note := INF
+	for n in p.chart.notes:
+		first_note = minf(first_note, n.timestamp_ms)
+	_check(is_equal_approx(p.rules.risk_free_until_ms, first_note + p.length_ms * 0.05),
+		"Ensayo: el primer 5%% sin riesgo (%.0f ms)" % p.rules.risk_free_until_ms)
 	_check(p.slot_uses == 2, "Grabadora: 2 usos")
 	_check(p.rules.disabled_lanes.size() == 2, "Cascos Rotos: 2 flechas desactivadas")
 	for lane in p.rules.disabled_lanes:
@@ -208,9 +217,10 @@ func _test_arrows() -> void:
 	var p := run.prepare_song()
 	var r := p.rules
 	_check(is_equal_approx(r.lane_score_mult[0], 1.75), "Dorada x1.75")
-	_check(is_equal_approx(r.lane_score_mult[1], 2.5) and r.lane_miss_weight[1] == 2, "Cristal x2.5 y fallo doble")
+	_check(is_equal_approx(r.lane_score_mult[1], 3.0) and r.lane_miss_weight[1] == 2, "Cristal x3 y fallo doble")
+	_check(r.fragile_lanes.has(1) and int(r.fragile_lanes[1]["every"]) == 25, "Cristal: puede romperse cada 25 aciertos")
 	_check(RogueBuilder.twin_source(Lanes.SPACE) == 1, "la Gemela del espacio copia a Abajo (su izquierda)")
-	_check(is_equal_approx(r.lane_score_mult[Lanes.SPACE], 2.5), "Gemela copia el x2.5 de su vecina")
+	_check(is_equal_approx(r.lane_score_mult[Lanes.SPACE], 3.0), "Gemela copia el x3 de su vecina")
 	_check(is_equal_approx(r.lane_window_mult[2], 1.5), "Iman ventana x1.5")
 	_check(is_equal_approx(r.lane_score_mult[3], 0.75) and 3 in r.coin_lanes, "Hucha x0.75 y da monedas")
 
@@ -219,8 +229,9 @@ func _test_arrows() -> void:
 	run.arrows = {0: {"id": "escudo", "songs_left": -1}, 1: {"id": "maldita", "songs_left": -1},
 		2: {"id": "hielo", "songs_left": -1}}
 	r = run.prepare_song().rules
-	_check(0 in r.shield_lanes, "Escudo")
-	_check(1 in r.cursed_lanes and is_equal_approx(r.lane_score_mult[1], 3.0), "Maldita x3 e invisible al final")
+	_check(0 in r.shield_lanes and r.shield_misses == 3, "Escudo: 3 fallos")
+	_check(1 in r.cursed_lanes and is_equal_approx(r.lane_score_mult[1], 5.0) and r.lane_miss_weight[1] == 5,
+		"Maldita x5, invisible al final y fallo x5")
 	_check(2 in r.unbreakable_hold_lanes, "Hielo")
 	print("[flechas] las 8 mejoras de flecha llegan a las reglas")
 
@@ -397,6 +408,12 @@ func _test_every_ability() -> void:
 				_check(r.wave, "Pista Ondulada")
 			"zoom":
 				_check(r.zoom, "Zoom de Camara")
+			"zoom_invertido":
+				var rev := _effect(r, TimedEffect.REVERSE)
+				var zo := _effect(r, TimedEffect.ZOOM)
+				_check(rev != null and zo != null and is_equal_approx(rev.start_ms, zo.start_ms)
+					and is_equal_approx(rev.end_ms, zo.end_ms) and not r.zoom,
+					"Zoom + Pista Invertida: las dos en el mismo tramo")
 			"ritardando":
 				var e := _effect(r, TimedEffect.TEMPO)
 				_check(e != null and is_equal_approx(e.start_ms, p.length_ms * 0.5) and float(e.data["tempo"]) < 1.0,
@@ -438,8 +455,19 @@ func _test_every_ability() -> void:
 				_check(r.ghost, "Notas Fantasma")
 			"teclas_mezcladas":
 				var e := _effect(r, TimedEffect.SHUFFLE_NOTES)
-				_check(e != null and is_equal_approx(e.end_ms - e.start_ms, p.length_ms * RogueCatalog.BOSS_SEGMENT),
-					"Teclas Mezcladas: un tramo del 20%")
+				_check(e != null and is_equal_approx(e.end_ms - e.start_ms, 3000.0),
+					"Teclas Mezcladas: un tramo de 3 s")
+				if e != null:
+					var before := 0
+					for n in p.entry.chart.notes:
+						if n.timestamp_ms >= e.start_ms and n.timestamp_ms < e.end_ms:
+							before += 1
+					var after := 0
+					for n in p.chart.notes:
+						if e.is_active(n.timestamp_ms):
+							after += 1
+					_check(after == before - roundi(before * 0.7),
+						"Teclas Mezcladas: un 70%% menos de notas en el tramo (%d de %d)" % [after, before])
 				if e != null:
 					var inside := 0
 					var moved := 0
@@ -570,6 +598,54 @@ func _test_every_slot() -> void:
 
 
 # ---------------------------------------------------------------- Partida
+
+## Modo de juego de los Ajustes: Facil quita arriba y abajo, Normal el espacio.
+func _test_modes() -> void:
+	for mode in ["facil", "normal"]:
+		Settings.difficulty = mode
+		var hidden := Settings.hidden_lanes()
+		var run := _run()
+		run.current_boss().abilities.assign(["cuerda_rota", "polirritmia", "teclas_mezcladas"])
+		run.pending.assign(["cascos_rotos"])
+		var p := run.prepare_song()
+		_check(p.rules.hidden_lanes == hidden, "%s: carriles quitados %s" % [mode, str(p.rules.hidden_lanes)])
+		var bad := 0
+		for n in p.chart.notes:
+			if n.lane in hidden or n.show_lane in hidden:
+				bad += 1
+		_check(bad == 0, "%s: ninguna nota en un carril quitado (%d)" % [mode, bad])
+		_check(not p.rules.direction_lanes().is_empty(), "%s: siempre queda alguna flecha" % mode)
+		for lane in p.rules.disabled_lanes:
+			_check(not lane in hidden, "%s: no se rompe un carril que no existe" % mode)
+		if mode == "normal":
+			var shop := _run()
+			for i in 30:
+				shop.roll_offers()
+				for o in shop.offers:
+					_check(o["id"] != "pad_dj", "normal: sin espacio no se vende el Pad de DJ")
+	Settings.difficulty = "dificil"
+	print("[modos] Facil y Normal quitan sus carriles")
+
+
+## Ajustar al tempo: las notas casi en el pulso caen justo en el.
+func _test_snap() -> void:
+	var c := Chart.new()
+	c.bpm = 120.0           # 500 ms por beat, semicorchea de 125
+	c.beat_offset_ms = 100
+	c.add_note(620, 0)      # 20 ms tarde de 600 -> 600
+	c.add_note(1080, 1)     # 20 ms pronto de 1100 -> 1100
+	c.add_note(1250, 2)     # a 25 de 1225 y a 17 del tresillo 1267 -> 1267
+	c.add_note(1162, 3)     # a mas de 60 de las dos rejillas -> se queda
+	ChartTransforms.snap_to_beat(c)
+	var got: Array[int] = []
+	for n in c.notes:
+		got.append(n.timestamp_ms)
+	_check(got == [600, 1100, 1162, 1267], "Ajustar al tempo: %s" % str(got))
+	var none := Chart.new()
+	none.add_note(123, 0)
+	_check(ChartTransforms.snap_to_beat(none) == 0, "sin bpm no se toca nada")
+	print("[tempo] las notas se ajustan a la rejilla")
+
 
 func _test_full_run() -> void:
 	var run := _run()

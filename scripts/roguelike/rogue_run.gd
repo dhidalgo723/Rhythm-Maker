@@ -231,6 +231,9 @@ func roll_offers() -> void:
 	offers.clear()
 	# Tampoco la mejora que llevas en la ranura, aunque no la compraras aqui.
 	var taken := {item_key(RogueCatalog.ItemKind.SLOT, slot_id): true}
+	# Sin carril espacio (modo Normal) el Pad de DJ no tiene donde llevar las notas.
+	if Lanes.SPACE in Settings.hidden_lanes():
+		taken[item_key(RogueCatalog.ItemKind.SLOT, "pad_dj")] = true
 	for box: Dictionary in RogueCatalog.SHOP_BOXES:
 		var kinds: Array[RogueCatalog.ItemKind] = [_roll_kind(r, box)]
 		for key in box:

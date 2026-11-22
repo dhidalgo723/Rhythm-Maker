@@ -24,6 +24,7 @@ func _ready() -> void:
 	_test_windows()
 	_test_forced_effects()
 	_test_risk_and_shields()
+	_test_slide_and_secured()
 	_test_accuracy_weight()
 	_test_boss_shield()
 	_test_erase_and_skip()
@@ -178,7 +179,9 @@ func _test_forced_effects() -> void:
 func _test_risk_and_shields() -> void:
 	var rules := PlayRules.new()
 	rules.risk_free_until_ms = B + 500
+	_check(rules.shield_misses == 3, "Escudo: por defecto, 3 fallos gratis por cancion")
 	rules.shield_lanes = [1]
+	rules.shield_misses = 1
 	rules.lane_miss_weight[2] = 2        # Flecha de Cristal
 	var pm := _pm(_chart([[0, 0], [1000, 1], [2000, 1], [3000, 2]]), rules)
 	pm._sweep_lane(0, B + 400)
@@ -191,6 +194,23 @@ func _test_risk_and_shields() -> void:
 	_check(pm.misses == 3, "Cristal: su fallo cuenta doble (fallos %d)" % pm.misses)
 	_done(pm)
 	print("[riesgo] Ensayo, Flecha Escudo, Flecha de Cristal")
+
+
+## Movil: deslizar el dedo por carriles vacios no cuenta como fallo; tocar si.
+## Y la precision asegurada empieza en 0 y llega a la final.
+func _test_slide_and_secured() -> void:
+	var pm := _pm(_chart([[0, 0], [1000, 1]]), PlayRules.new())
+	_check(pm.judge_press(3, B + 500, true) == PlaybackManager.IGNORED, "deslizar por un carril vacio no es fallo")
+	_check(pm.misses == 0, "...y no suma fallos")
+	_check(is_equal_approx(pm.secured_accuracy(), 0.0), "asegurada: empieza en 0")
+	_check(pm.judge_press(0, B, true) == K.PERFECT, "deslizar sobre una nota la acierta")
+	_check(is_equal_approx(pm.secured_accuracy(), 50.0), "asegurada: 1 de 2 notas (%.1f)" % pm.secured_accuracy())
+	_check(pm.judge_press(3, B + 500) == K.MISS, "tocar un carril vacio si es fallo")
+	pm.judge_press(1, B + 1000)
+	_check(is_equal_approx(pm.secured_accuracy(), pm.accuracy()),
+		"al acabar, asegurada = precision (%.1f / %.1f)" % [pm.secured_accuracy(), pm.accuracy()])
+	_done(pm)
+	print("[movil] deslizar y precision asegurada")
 
 
 ## La precision decide el roguelike: un fallo de la Flecha de Cristal cuenta

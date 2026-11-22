@@ -110,7 +110,7 @@ static func rules_lines() -> Array[String]:
 			int(MIN_ACCURACY), int(FINAL_MIN_ACCURACY)],
 		Lang.t("• Si acabas por debajo, la partida vuelve a empezar desde cero."),
 		Lang.t("• Al pasar una canción ganas dinero según cuánto superaste esa precisión, y entras a la venta de garaje."),
-		Lang.t("• Tienes 1 ranura de mejora: se activa con el botón MEJORA, una vez por canción.") if Mobile.touch
+		Lang.t("• Tienes 1 ranura de mejora: se activa tocando dos veces el círculo morado, una vez por canción.") if Mobile.touch
 			else Lang.t("• Tienes 1 ranura de mejora: se activa con Intro o Shift izquierdo, una vez por canción."),
 		Lang.t("• Las habilidades de los jefes pequeños y medianos se ven desde el principio; las de los grandes y el Jefe, al empezar la canción."),
 	]
@@ -179,18 +179,20 @@ const SLOT := {
 const ARROW := {
 	"dorada": {"name": "Flecha Dorada", "price": 5, "color": "ffd23f", "songs": 3, "mult": 1.75,
 		"desc": "Durante 3 canciones, esa flecha puntúa x1.75."},
-	"cristal": {"name": "Flecha de Cristal", "price": 5, "color": "bff6ff", "songs": -1, "mult": 2.5,
-		"desc": "Esa flecha puntúa x2.5, pero cada fallo en ella cuenta doble."},
+	"cristal": {"name": "Flecha de Cristal", "price": 5, "color": "bff6ff", "songs": -1, "mult": 3.0,
+		"miss_weight": 2, "break_every": 25, "break_chance": 0.25,
+		"desc": "Esa flecha puntúa x3, pero cada fallo en ella cuenta doble. Cada 25 notas que aciertes en ella, puede romperse (25%)."},
 	"iman": {"name": "Flecha Imán", "price": 4, "color": "f9393f", "songs": -1, "window": 1.5,
 		"desc": "La ventana de acierto de esa flecha es x1.5 más amplia."},
-	"escudo": {"name": "Flecha Escudo", "price": 4, "color": "8fa8c8", "songs": -1,
-		"desc": "El primer fallo de cada canción en esa flecha no cuenta."},
+	"escudo": {"name": "Flecha Escudo", "price": 4, "color": "8fa8c8", "songs": -1, "misses": 3,
+		"desc": "Los 3 primeros fallos de cada canción en esa flecha no cuentan."},
 	"hucha": {"name": "Flecha Hucha", "price": 4, "color": "ff9ec7", "songs": -1, "mult": 0.75, "perfects_per_coin": 10,
 		"desc": "Cada 10 perfectos en ella dan 1 moneda extra, pero puntúa x0.75."},
 	"gemela": {"name": "Flecha Gemela", "price": 5, "color": "b48cff", "songs": -1,
 		"desc": "Copia el multiplicador de la flecha de su izquierda."},
-	"maldita": {"name": "Flecha Maldita", "price": 6, "color": "6a3b8f", "songs": -1, "mult": 3.0,
-		"desc": "Puntúa x3, pero sus notas son invisibles el último tramo antes de la línea."},
+	"maldita": {"name": "Flecha Maldita", "price": 6, "color": "6a3b8f", "songs": -1, "mult": 5.0,
+		"miss_weight": 5,
+		"desc": "Puntúa x5, pero sus notas son invisibles el último tramo antes de la línea, y cada fallo en ella cuenta x5."},
 	"hielo": {"name": "Flecha de Hielo", "price": 3, "color": "7fd6ff", "songs": -1,
 		"desc": "Las notas largas en esa flecha no se rompen aunque sueltes."},
 }
@@ -202,16 +204,16 @@ const CONSUMABLE := {
 		"desc": "Revela el jefe de la siguiente canción y renueva la tienda una vez."},
 	"cascos_rotos": {"name": "Cascos Rotos", "price": 4, "image": "Cascos Rotos.png",
 		"desc": "Se desactivan 2 flechas al azar durante 1 canción. Sus notas desaparecen: no te perjudica."},
-	"ensayo": {"name": "Ensayo", "price": 3, "image": "Ensayo.png", "seconds": 15.0,
-		"desc": "Juegas sin riesgo los primeros 15 s de la siguiente canción."},
+	"ensayo": {"name": "Ensayo", "price": 3, "image": "Ensayo.png", "span": 0.05,
+		"desc": "Juegas sin riesgo el primer 5% de la siguiente canción, para verla antes."},
 	"grabadora": {"name": "Grabadora", "price": 4, "image": "Grabadora.png",
 		"desc": "Tu mejora de ranura tiene 2 usos en la siguiente canción."},
 	"soborno": {"name": "Soborno al Técnico", "price": 5, "image": "Soborno al Tecnico.png",
 		"desc": "Desactiva una habilidad del siguiente jefe."},
 	"contrato": {"name": "Contrato Discográfico", "price": 3, "image": "Contrato Discografico.png", "money_mult": 2.0, "accuracy": 5.0,
 		"desc": "x2 de dinero en la siguiente canción, pero la precisión mínima sube un 5%."},
-	"cuerdas": {"name": "Juego de Cuerdas Nuevas", "price": 3, "image": "Juego de Cuerdas Nuevo.png", "accuracy": -3.0,
-		"desc": "La precisión mínima de la siguiente canción baja un 3%."},
+	"cuerdas": {"name": "Juego de Cuerdas Nuevas", "price": 3, "image": "Juego de Cuerdas Nuevo.png", "accuracy": -10.0,
+		"desc": "+10% al límite de fallos en la siguiente canción: la precisión mínima baja un 10%."},
 }
 
 # ---------------------------------------------------------------- Jefes
@@ -263,22 +265,25 @@ const ABILITY := {
 		"desc": "En un tramo aparecen muchas notas largas que hay que mantener mientras tocas otras."},
 	"maldicion": {"name": "Maldición", "size": Size.BIG,
 		"desc": "Convierte una de tus flechas en Maldita durante esta canción."},
-	"teclas_mezcladas": {"name": "Teclas Mezcladas", "size": Size.BIG,
-		"desc": "En un tramo de la canción las flechas caen por cualquier carril: pulsa la tecla de la flecha, no la del carril por el que cae."},
+	"teclas_mezcladas": {"name": "Teclas Mezcladas", "size": Size.BIG, "seconds": 3.0, "remove": 0.7,
+		"desc": "Durante 3 segundos las flechas caen por cualquier carril: pulsa la flecha correcta aunque caiga en otro sitio. En esos 3 segundos salen un 70% menos de notas."},
 	"rasgueo": {"name": "Rasgueo", "size": Size.BIG, "min_ms": 450, "gap_ms": 120,
 		"desc": "Las notas largas se parten en 2 o 3 trozos con un pequeño hueco entre ellos."},
+	# --- Solo de jefes finales (no salen sueltas ni en Juego Libre) ---
+	"zoom_invertido": {"name": "Zoom de Cámara + Pista Invertida", "size": Size.FINAL,
+		"desc": "Durante un tramo, la pista se invierte y la cámara hace zoom al ritmo, las dos cosas a la vez."},
 }
 
 ## Jefe final: una combinacion fija de habilidades.
 const FINAL_COMBOS := {
 	"techno": {"name": "Techno", "abilities": ["carril_minado", "cuerda_rota", "ventana_estrecha"]},
 	"mainstream": {"name": "Mainstream", "abilities": ["saqueador", "abucheo", "pegajosas"]},
-	"metal": {"name": "Metal", "abilities": ["maldicion", "fantasma", "doble_golpe"]},
+	"metal": {"name": "Metal", "abilities": ["maldicion", "fantasma", "pista_invertida"]},
 	"rap": {"name": "Rap", "abilities": ["ventana_estrecha", "teclas_mezcladas", "silencio"]},
-	"rock": {"name": "Rock", "abilities": ["polirritmia", "pista_invertida", "teclas_mezcladas"]},
-	"salsa": {"name": "Salsa", "abilities": ["acoplamiento", "zoom", "crescendo", "doble_golpe"]},
-	"experimental": {"name": "Experimental", "abilities": ["polirritmia", "teclas_mezcladas"]},
-	"dubstep": {"name": "Dubstep", "abilities": ["fantasma", "polirritmia", "zoom"]},
+	"rock": {"name": "Hard Rock", "abilities": ["polirritmia", "pista_invertida", "rasgueo"]},
+	"salsa": {"name": "Salsa", "abilities": ["acoplamiento", "zoom", "crescendo"]},
+	"experimental": {"name": "Experimental", "abilities": ["camufladas", "polirritmia", "teclas_mezcladas"]},
+	"dubstep": {"name": "Dubstep", "abilities": ["fantasma", "polirritmia", "zoom_invertido"]},
 }
 
 enum ItemKind { SLOT, ARROW, CONSUMABLE }

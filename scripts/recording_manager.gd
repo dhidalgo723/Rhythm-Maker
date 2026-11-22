@@ -25,6 +25,10 @@ var _last_time_per_lane := PackedFloat32Array()
 var _open_note: Array[ChartNote] = []
 
 
+## Carriles que el modo de juego quita (Ajustes): no se graban.
+var hidden_lanes: Array[int] = Settings.hidden_lanes()
+
+
 func _ready() -> void:
 	clock = SongClock.new()
 	add_child(clock)
@@ -76,13 +80,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	var released := Lanes.lane_released(event)
+	if released != -1 and released in hidden_lanes:
+		return
 	if released != -1:
 		lane_released.emit(released)
 		_close_note(released, clock.get_time_ms() - float(Settings.offset_ms))
 		return
 
 	var lane := Lanes.lane_pressed(event)
-	if lane == -1:
+	if lane == -1 or lane in hidden_lanes:
 		return
 
 	get_viewport().set_input_as_handled()

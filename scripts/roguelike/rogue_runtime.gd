@@ -19,6 +19,8 @@ var uses_left := 0
 ## Comprobaciones pendientes: {"type": "distortion"|"beat_drop", ...}.
 var _checks: Array[Dictionary] = []
 var _pause_left := 0.0
+## Flecha de Cristal: aciertos en cada carril fragil.
+var _fragile_hits := {}
 
 
 func setup(rogue_run: RogueRun, prep: RoguePrepared, manager: PlaybackManager) -> void:
@@ -27,6 +29,7 @@ func setup(rogue_run: RogueRun, prep: RoguePrepared, manager: PlaybackManager) -
 	pm = manager
 	uses_left = prep.slot_uses if run.slot_id != "" and not _is_passive(run.slot_id) else 0
 	pm.slot_stolen.connect(_on_slot_stolen)
+	pm.note_hit.connect(_on_note_hit)
 
 
 func slot_name() -> String:
@@ -77,7 +80,10 @@ func activate() -> String:
 			_pause_left = float(data["seconds"])
 			pm.clock.set_paused(true)
 		"pad_dj":
-			pm.move_notes_to_lane(t, t + span, Lanes.SPACE)
+			# Sin carril espacio (modo Normal), al de mas a la izquierda.
+			var order := pm.rules.lane_order()
+			var target := Lanes.SPACE if Lanes.SPACE in order else order[0]
+			pm.move_notes_to_lane(t, t + span, target)
 		"afinador":
 			pm.add_effect(TimedEffect.WINDOW_X2, t, t + span)
 		"casete":
@@ -175,6 +181,28 @@ func _finish_beat_drop() -> void:
 	var span := prepared.length_ms * float(data["penalty_span"])
 	pm.add_effect(TimedEffect.SCROLL, t, t + span, {"mult": float(data["scroll"])})
 	notice.emit(Lang.t("¡Drop! Las notas van más rápido"))
+
+
+## Flecha de Cristal: cada tantos aciertos en ella, puede romperse. Rota, se
+## quita de la partida y lo que queda de cancion ese carril es normal.
+func _on_note_hit(lane: int, _kind: Judgement.Kind, _delta: float) -> void:
+	var fragile: Dictionary = pm.rules.fragile_lanes.get(lane, {})
+	if fragile.is_empty():
+		return
+	var hits := int(_fragile_hits.get(lane, 0)) + 1
+	_fragile_hits[lane] = hits
+	if hits % int(fragile["every"]) != 0:
+		return
+	var r := run.rng_for("cristal:%d:%d" % [lane, hits])
+	if r.randf() >= float(fragile["chance"]):
+		notice.emit(Lang.t("La Flecha de Cristal aguanta"))
+		return
+	pm.rules.fragile_lanes.erase(lane)
+	pm.rules.lane_score_mult[lane] = 1.0
+	pm.rules.lane_miss_weight[lane] = 1
+	if run.arrow_on(lane) == "cristal":
+		run.arrows.erase(lane)
+	notice.emit(Lang.t("¡La Flecha de Cristal de %s se ha roto!") % Lanes.lane_name(lane))
 
 
 func _on_slot_stolen() -> void:

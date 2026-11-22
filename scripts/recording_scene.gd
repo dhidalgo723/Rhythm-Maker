@@ -59,9 +59,14 @@ func _build_touch() -> void:
 	if not Mobile.touch:
 		return
 	var touch := TouchControls.new()
+	var order: Array[int] = []
+	for lane in Lanes.DISPLAY_ORDER:
+		if _pads[lane].visible:
+			order.append(lane)
+	touch.order = order
 	touch.columns = func() -> Array[float]:
 		var xs: Array[float] = []
-		for lane in Lanes.DISPLAY_ORDER:
+		for lane in order:
 			xs.append(_pads[lane].get_global_rect().get_center().x)
 		return xs
 	touch.active = func() -> bool: return _rec != null and _rec.is_recording()
@@ -152,6 +157,8 @@ func _build_ui() -> void:
 		layout.add_child(key)
 
 		pads.add_child(pad)
+		# El modo de juego (Ajustes) quita algunos carriles: tampoco se graban.
+		pad.visible = not lane in Settings.hidden_lanes()
 		_pads[lane] = pad
 		_pad_icons[lane] = icon
 

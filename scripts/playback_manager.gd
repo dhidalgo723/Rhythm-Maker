@@ -64,7 +64,7 @@ var scroll_boost := 0.0
 var _lane_notes: Array[Array] = []
 var _lane_head := PackedInt32Array()
 var _real_notes := 0
-var _shield_used := PackedByteArray()
+var _shield_used := PackedInt32Array()
 var _consecutive_misses := 0
 ## Fallos de mas por la Flecha de Cristal (cada fallo en ella cuenta 2): en
 ## la precision cuentan como notas falladas aparte.
@@ -100,7 +100,7 @@ func start(stream: AudioStream, song_chart: Chart, play_rules: PlayRules = null)
 		_last_note_end_ms = maxf(_last_note_end_ms, float(n.end_ms()))
 		if n.lane < 0 or n.lane >= Lanes.COUNT:
 			continue
-		if n.lane in rules.disabled_lanes:
+		if n.lane in rules.disabled_lanes or n.lane in rules.hidden_lanes:
 			continue
 		_lane_notes[n.lane].append(PlayNote.new(n))
 		if not n.decoy:
@@ -108,7 +108,7 @@ func start(stream: AudioStream, song_chart: Chart, play_rules: PlayRules = null)
 
 	_lane_head = PackedInt32Array()
 	_lane_head.resize(Lanes.COUNT)
-	_shield_used = PackedByteArray()
+	_shield_used = PackedInt32Array()
 	_shield_used.resize(Lanes.COUNT)
 	coin_perfects = PackedInt32Array()
 	coin_perfects.resize(Lanes.COUNT)
@@ -215,6 +215,27 @@ func accuracy() -> float:
 	return weighted / total * 100.0
 
 
+## Precision asegurada en %: lo acertado contra TODAS las notas de la cancion
+## (no solo las que ya pasaron). Empieza en 0 y solo sube al acertar; al acabar
+## la cancion es igual que accuracy(). Si supera la minima, ya esta pasada.
+func secured_accuracy() -> float:
+	var weighted := 0.0
+	for kind in Judgement.ORDER:
+		weighted += counts[kind] * float(Judgement.ACCURACY[kind]) if not counts.is_empty() else 0.0
+	var total := maxi(_real_notes - _skipped_real_notes(), judged()) + _extra_miss_weight
+	return weighted / total * 100.0 if total > 0 else 0.0
+
+
+## Notas reales que ya no se juzgaran (saltadas por una mejora).
+func _skipped_real_notes() -> int:
+	var out := 0
+	for lane in _lane_notes.size():
+		for pn: PlayNote in _lane_notes[lane]:
+			if pn.state == PlayNote.State.SKIPPED and not pn.note.decoy:
+				out += 1
+	return out
+
+
 func boss_shield_up() -> bool:
 	return _boss_shield_up
 
@@ -314,14 +335,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	get_viewport().set_input_as_handled()
 	lane_pressed.emit(pressed)
-	judge_press(pressed, get_time_ms())
+	judge_press(pressed, get_time_ms(), is_slide(event))
+
+
+## Movil: un dedo que entra deslizando en un carril (ver TouchControls) llega
+## con menos fuerza que un toque. Si en ese carril no hay nota, no es un fallo:
+## al deslizar se cruzan carriles vacios sin querer.
+static func is_slide(event: InputEvent) -> bool:
+	return event is InputEventAction and (event as InputEventAction).strength < TouchControls.TAP_STRENGTH
 
 
 ## Juzga un toque en un carril en un instante de cancion dado. Separado de
 ## _unhandled_input para poder probar cada caso sin depender del framerate.
-## Devuelve un Judgement.Kind, o IGNORED / PARTIAL.
-func judge_press(lane: int, time_ms: float) -> int:
-	if lane in rules.disabled_lanes:
+## Devuelve un Judgement.Kind, o IGNORED / PARTIAL. `slide`: el dedo entro
+## deslizando (si no hay nota a tiempo, se ignora en vez de contar fallo).
+func judge_press(lane: int, time_ms: float, slide: bool = false) -> int:
+	if lane in rules.disabled_lanes or lane in rules.hidden_lanes:
 		return IGNORED
 
 	# Beat Drop: cualquier tecla acierta la nota mas cercana de cualquier carril.
@@ -342,7 +371,7 @@ func judge_press(lane: int, time_ms: float) -> int:
 	var pn := _earliest_live(lane, time_ms, reach)
 	if pn == null:
 		# Volver a pulsar mientras se mantiene una larga no es un fallo.
-		if _holding(lane) != null:
+		if _holding(lane) != null or slide:
 			return IGNORED
 		_register_miss(lane, null, time_ms)
 		return Judgement.Kind.MISS
@@ -359,6 +388,8 @@ func judge_press(lane: int, time_ms: float) -> int:
 	if kind == -1:
 		kind = Judgement.classify_with(delta, _window_mult(lane, time_ms), rules.perfect_window_mult)
 	if kind == Judgement.Kind.MISS:
+		if slide:
+			return IGNORED
 		_register_miss(lane, null, time_ms)
 		return Judgement.Kind.MISS
 
@@ -584,10 +615,10 @@ func _register_miss(lane: int, pn: PlayNote, t_ms: float) -> void:
 	if t_ms < rules.risk_free_until_ms:
 		note_missed.emit(lane)
 		return
-	# Flecha Escudo: el primer fallo de la cancion en ese carril no cuenta.
-	if lane in rules.shield_lanes and _shield_used[lane] == 0:
-		_shield_used[lane] = 1
-		message.emit(Lang.t("¡Escudo!"))
+	# Flecha Escudo: los primeros fallos de la cancion en ese carril no cuentan.
+	if lane in rules.shield_lanes and _shield_used[lane] < rules.shield_misses:
+		_shield_used[lane] += 1
+		message.emit(Lang.t("¡Escudo! (%d/%d)") % [_shield_used[lane], rules.shield_misses])
 		return
 
 	var weight := rules.lane_miss_weight[lane]

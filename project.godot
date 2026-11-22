@@ -11,10 +11,10 @@ config_version=5
 [application]
 
 config/name="Beat Drop Phone"
-run/main_scene="res://scenes/main_menu.tscn"
+run/main_scene="res://scenes/intro_scene.tscn"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
-config/quit_on_go_back=false
 
 [autoload]
 
@@ -85,3 +85,4 @@ locale/fallback="es"
 
 textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
+textures/vram_compression/import_etc2_astc=true

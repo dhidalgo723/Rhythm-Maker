@@ -3,7 +3,8 @@ extends Control
 ## Pantalla de Ajustes, en cuatro apartados:
 ##   - Controles: reasignar las teclas de los carriles (principal y secundaria,
 ##     que puede quedar vacia), presets y latencia.
-##   - Idioma: el idioma del juego.
+##   - Juego e idioma: modo de juego (Facil / Normal / Dificil), ajustar las
+##     notas al tempo y el idioma del juego.
 ##   - Informacion jefes: reglas del roguelike, puntuacion y habilidades.
 ##   - Informacion mejoras: mejoras de ranura y de flecha y consumibles.
 ## Los textos de informacion salen de InfoText.
@@ -21,7 +22,7 @@ enum Tab { CONTROLS, LANGUAGE, BOSSES, UPGRADES }
 
 const TAB_TITLES := {
 	Tab.CONTROLS: "CONTROLES",
-	Tab.LANGUAGE: "IDIOMA",
+	Tab.LANGUAGE: "JUEGO E IDIOMA",
 	Tab.BOSSES: "INFORMACIÓN JEFES",
 	Tab.UPGRADES: "INFORMACIÓN MEJORAS",
 }
@@ -48,6 +49,9 @@ var _tab_buttons: Array[Button] = []
 ## Contenido de cada apartado: Tab -> Control.
 var _pages := {}
 var _language_buttons := {}   # codigo de idioma -> boton
+var _difficulty_buttons := {}   # modo de juego -> boton
+var _difficulty_desc: Label
+var _snap_btn: Button
 ## Por apartado de informacion: {categories, buttons, scroll, text}.
 var _info_views := {}
 
@@ -150,7 +154,7 @@ func _show_tab(tab: Tab) -> void:
 func _first_of_tab(tab: Tab) -> Button:
 	match tab:
 		Tab.LANGUAGE:
-			return _language_buttons[Settings.language]
+			return _difficulty_buttons[Settings.difficulty]
 		Tab.BOSSES, Tab.UPGRADES:
 			return (_info_views[tab]["buttons"] as Array)[_last_category[tab]]
 	return _key_buttons[Settings.SLOT_PRIMARY][Lanes.DISPLAY_ORDER[0]]
@@ -158,15 +162,52 @@ func _first_of_tab(tab: Tab) -> Button:
 
 # ---------------------------------------------------------------- Idioma
 
+const DIFFICULTY_DESCS := {
+	"facil": "3 teclas: izquierda, espacio y derecha (sin arriba ni abajo).",
+	"normal": "4 teclas: las cuatro flechas (sin espacio).",
+	"dificil": "5 teclas: las cuatro flechas y el espacio.",
+}
+
+
 func _build_language() -> Control:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 8)
+
+	box.add_child(_center_label(Lang.t("Modo de juego"), 19))
+	var modes := HBoxContainer.new()
+	modes.alignment = BoxContainer.ALIGNMENT_CENTER
+	modes.add_theme_constant_override("separation", NAV_GAP)
+	box.add_child(modes)
+	for id in Settings.DIFFICULTIES:
+		var b := Button.new()
+		b.text = Settings.difficulty_name(id)
+		b.custom_minimum_size = Vector2(170, 44)
+		b.pressed.connect(_on_difficulty_chosen.bind(id))
+		modes.add_child(b)
+		_difficulty_buttons[id] = b
+	_difficulty_desc = _center_label("", 13)
+	_difficulty_desc.modulate = Color(1, 1, 1, 0.7)
+	box.add_child(_difficulty_desc)
+
+	box.add_child(_spacer(6))
+	_snap_btn = Button.new()
+	_snap_btn.custom_minimum_size = Vector2(380, 42)
+	_snap_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_snap_btn.pressed.connect(_on_snap_toggled)
+	box.add_child(_snap_btn)
+	var snap_hint := _center_label(
+		Lang.t("Las notas que caen casi en el pulso se colocan justo en él (jefes y roguelike)."), 13)
+	snap_hint.modulate = Color(1, 1, 1, 0.55)
+	box.add_child(snap_hint)
+	_refresh_game_options()
+
+	box.add_child(_spacer(6))
 	box.add_child(_center_label(Lang.t("Idioma del juego"), 19))
 	for code in Lang.CODES:
 		var b := Button.new()
 		b.text = Lang.NAMES[code]
-		b.custom_minimum_size = Vector2(320, 48)
+		b.custom_minimum_size = Vector2(320, 42)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if code == Settings.language:
 			b.add_theme_color_override("font_color", GuiTheme.TEXT_FOCUS)
@@ -177,6 +218,29 @@ func _build_language() -> Control:
 	hint.modulate = Color(1, 1, 1, 0.55)
 	box.add_child(hint)
 	return box
+
+
+func _on_difficulty_chosen(id: String) -> void:
+	Settings.difficulty = id
+	Settings.save_settings()
+	_refresh_game_options()
+
+
+func _on_snap_toggled() -> void:
+	Settings.snap_to_tempo = not Settings.snap_to_tempo
+	Settings.save_settings()
+	_refresh_game_options()
+
+
+func _refresh_game_options() -> void:
+	for id in _difficulty_buttons:
+		var b: Button = _difficulty_buttons[id]
+		if id == Settings.difficulty:
+			b.add_theme_color_override("font_color", GuiTheme.TEXT_FOCUS)
+		else:
+			b.remove_theme_color_override("font_color")
+	_difficulty_desc.text = Lang.t(DIFFICULTY_DESCS[Settings.difficulty])
+	_snap_btn.text = Lang.t("Ajustar notas al tempo: %s") % (Lang.t("Sí") if Settings.snap_to_tempo else Lang.t("No"))
 
 
 ## Cambia el idioma y recarga la pantalla: los textos se ponen al crear cada

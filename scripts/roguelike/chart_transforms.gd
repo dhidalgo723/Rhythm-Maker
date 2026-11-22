@@ -16,6 +16,63 @@ const STICKY_MIN_MS := 250
 const STICKY_MAX_MS := 1500
 
 
+## Ajustar al tempo: rejillas en las que puede caer una nota, en fracciones de
+## beat (semicorcheas y tresillos de corchea), y cuanto se puede mover una nota
+## como mucho. Las que estan mas lejos de la rejilla se dejan donde estan: o son
+## a proposito o el tempo detectado no las explica.
+const SNAP_GRIDS: Array[int] = [4, 3]
+const SNAP_MAX_MS := 45.0
+
+
+## Modo de juego: quita las notas de los carriles que no existen en este modo.
+static func drop_lanes(chart: Chart, lanes: Array[int]) -> int:
+	if lanes.is_empty():
+		return 0
+	var keep: Array[ChartNote] = []
+	for n in chart.notes:
+		if not n.lane in lanes:
+			keep.append(n)
+	var removed := chart.notes.size() - keep.size()
+	chart.notes = keep
+	return removed
+
+
+## Ajusta al pulso de la cancion las notas que caen casi en el (a menos de
+## SNAP_MAX_MS de una semicorchea o de un tresillo). Necesita bpm; sin el no
+## cambia nada. Si dos notas del mismo carril acaban en el mismo instante, sobra
+## una. Devuelve cuantas se movieron.
+static func snap_to_beat(chart: Chart) -> int:
+	var beat := chart.beat_ms()
+	if beat <= 0.0:
+		return 0
+	var origin := float(chart.beat_offset_ms)
+	var moved := 0
+	for n in chart.notes:
+		var best := float(n.timestamp_ms)
+		var best_d := INF
+		for div in SNAP_GRIDS:
+			var step := beat / div
+			var t := origin + roundf((n.timestamp_ms - origin) / step) * step
+			var d := absf(t - n.timestamp_ms)
+			if d < best_d:
+				best_d = d
+				best = t
+		if best_d <= SNAP_MAX_MS and best >= 0.0 and roundi(best) != n.timestamp_ms:
+			n.timestamp_ms = roundi(best)
+			moved += 1
+	chart.sort_notes()
+	var seen := {}
+	var keep: Array[ChartNote] = []
+	for n in chart.notes:
+		var key := "%d:%d" % [n.lane, n.timestamp_ms]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		keep.append(n)
+	chart.notes = keep
+	return moved
+
+
 ## Tramo aleatorio de `fraction` de la cancion, lejos del principio y del final.
 static func random_segment(rng: RandomNumberGenerator, length_ms: float, fraction: float) -> Vector2:
 	var span := length_ms * fraction
@@ -47,7 +104,7 @@ static func double_hits(chart: Chart, rng: RandomNumberGenerator, fraction: floa
 
 ## Notas Senuelo: anade senuelos en huecos libres. Devuelve cuantos anadio.
 static func add_decoys(chart: Chart, rng: RandomNumberGenerator, fraction: float,
-		from_ms: float = 0.0, to_ms: float = INF) -> int:
+		from_ms: float = 0.0, to_ms: float = INF, lanes: Array[int] = Lanes.DISPLAY_ORDER) -> int:
 	var real := real_notes(chart)
 	if real.is_empty():
 		return 0
@@ -59,7 +116,7 @@ static func add_decoys(chart: Chart, rng: RandomNumberGenerator, fraction: float
 	while added < wanted and attempts > 0:
 		attempts -= 1
 		var t := roundi(rng.randf_range(lo, hi))
-		var lane := rng.randi_range(0, Lanes.COUNT - 1)
+		var lane := lanes[rng.randi_range(0, lanes.size() - 1)]
 		if _lane_busy(chart, lane, t, DECOY_GAP_MS):
 			continue
 		var n := chart.add_note(t, lane)
@@ -70,12 +127,15 @@ static func add_decoys(chart: Chart, rng: RandomNumberGenerator, fraction: float
 
 
 ## Cuerda Rota: un carril de direccion deja de funcionar y sus notas se
-## reparten entre los demas. Devuelve el carril roto.
-static func break_string(chart: Chart, rng: RandomNumberGenerator) -> int:
-	var dirs := Settings.DIRECTION_LANES
+## reparten entre los demas. `dirs`: las flechas que se pueden romper; `lanes`:
+## los carriles que existen. Devuelve el carril roto.
+static func break_string(chart: Chart, rng: RandomNumberGenerator,
+		dirs: Array[int] = Settings.DIRECTION_LANES, lanes: Array[int] = Lanes.DISPLAY_ORDER) -> int:
+	if dirs.is_empty():
+		return -1
 	var broken: int = dirs[rng.randi_range(0, dirs.size() - 1)]
 	var others: Array[int] = []
-	for lane in Lanes.COUNT:
+	for lane in lanes:
 		if lane != broken:
 			others.append(lane)
 
@@ -106,11 +166,11 @@ static func break_string(chart: Chart, rng: RandomNumberGenerator) -> int:
 ## un tercio de beat que NO coincide con negras), contra el resto que sigue en
 ## negras y corcheas. Necesita bpm; si no lo hay devuelve -1 y no cambia nada
 ## (las grabaciones no lo traen: tools/detect_bpm.py lo saca del audio).
-static func polyrhythm(chart: Chart, rng: RandomNumberGenerator) -> int:
+static func polyrhythm(chart: Chart, rng: RandomNumberGenerator,
+		dirs: Array[int] = Settings.DIRECTION_LANES) -> int:
 	var beat := chart.beat_ms()
-	if beat <= 0.0:
+	if beat <= 0.0 or dirs.is_empty():
 		return -1
-	var dirs := Settings.DIRECTION_LANES
 	var lane: int = dirs[rng.randi_range(0, dirs.size() - 1)]
 	var third := beat / 3.0
 	var origin := float(chart.beat_offset_ms)
@@ -182,6 +242,25 @@ static func strum(chart: Chart, rng: RandomNumberGenerator, min_ms: int, gap_ms:
 	chart.notes = out
 	chart.sort_notes()
 	return split
+
+
+## Teclas Mezcladas, primera parte: en el tramo se quita una parte de las
+## notas (`fraction`), al azar. Se quitan del todo: no reaparecen en otro sitio.
+static func thin_out(chart: Chart, from_ms: float, to_ms: float, fraction: float,
+		rng: RandomNumberGenerator) -> int:
+	var inside: Array[ChartNote] = []
+	for n in chart.notes:
+		if n.timestamp_ms >= from_ms and n.timestamp_ms < to_ms:
+			inside.append(n)
+	var gone := {}
+	for n in _pick(inside, roundi(inside.size() * fraction), rng):
+		gone[n] = true
+	var keep: Array[ChartNote] = []
+	for n in chart.notes:
+		if not gone.has(n):
+			keep.append(n)
+	chart.notes = keep
+	return gone.size()
 
 
 ## Teclas Mezcladas: en el tramo, cada nota cae por otra columna (se sigue

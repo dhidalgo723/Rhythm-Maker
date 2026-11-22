@@ -7,6 +7,9 @@ const SETTINGS_SCENE := "res://scenes/settings_scene.tscn"
 const ROGUE_SCENE := "res://scenes/rogue_menu.tscn"
 
 var _first: Button
+## Movil: boton tocado una vez (el segundo toque lo abre).
+var _armed: Button
+var _info: Label
 
 
 func _ready() -> void:
@@ -64,8 +67,9 @@ func _ready() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
 	info.add_theme_font_size_override("font_size", 14)
+	_info = info
 	if Mobile.touch:
-		info.text = Lang.t("%d grabaciones") % Library.list_songs().size()
+		info.text = Lang.t("%d grabaciones   -   toca dos veces una opción para entrar") % Library.list_songs().size()
 	else:
 		info.text = Lang.t("%d grabaciones   -   teclas %s   -   W/S o flechas para moverte, Intro para elegir") % [
 			Library.list_songs().size(), Lanes.keys_hint()]
@@ -87,5 +91,17 @@ func _menu_button(text: String, on_press: Callable) -> Button:
 	b.text = text
 	b.theme_type_variation = "BigButton"
 	b.custom_minimum_size = Vector2(320, 58)
-	b.pressed.connect(on_press)
+	b.pressed.connect(_on_menu_pressed.bind(b, on_press))
 	return b
+
+
+## En el movil cada opcion se toca dos veces: el primer toque solo la marca
+## (como en la tienda), para no entrar sin querer.
+func _on_menu_pressed(b: Button, on_press: Callable) -> void:
+	if Mobile.touch and _armed != b:
+		_armed = b
+		b.grab_focus()
+		_info.text = Lang.t("Toca otra vez para entrar en %s") % b.text
+		_info.add_theme_color_override("font_color", GuiTheme.TEXT_FOCUS)
+		return
+	on_press.call()

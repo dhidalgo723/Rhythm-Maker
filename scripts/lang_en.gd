@@ -480,4 +480,55 @@ const TEXT := {
 	"En el móvil se juega tocando los carriles. Con un teclado conectado, toca un hueco y pulsa la tecla.":
 		"On mobile you play by tapping the lanes. With a keyboard connected, tap a slot and press the key.",
 	"Desliza el dedo sobre el texto para desplazarlo": "Swipe the text to scroll it",
+
+	# --- Intro, modos, Juego Libre y cambios de mejoras ---
+	"%d grabaciones   -   toca dos veces una opción para entrar": "%d recordings   -   tap an option twice to enter",
+	"Toca otra vez para entrar en %s": "Tap again to enter %s",
+	"Toca o desliza por los carriles   -   II para pausar": "Tap or slide across the lanes   -   II to pause",
+	"¡Escudo! (%d/%d)": "Shield! (%d/%d)",
+	"Modo de juego": "Game mode",
+	"Modo Fácil": "Easy mode",
+	"Modo Normal": "Normal mode",
+	"Modo Difícil": "Hard mode",
+	"3 teclas: izquierda, espacio y derecha (sin arriba ni abajo).": "3 keys: left, space and right (no up or down).",
+	"4 teclas: las cuatro flechas (sin espacio).": "4 keys: the four arrows (no space).",
+	"5 teclas: las cuatro flechas y el espacio.": "5 keys: the four arrows and space.",
+	"JUEGO E IDIOMA": "GAME & LANGUAGE",
+	"Las notas que caen casi en el pulso se colocan justo en él (jefes y roguelike).":
+		"Notes that land almost on the beat are moved exactly onto it (bosses and roguelike).",
+	"Ajustar notas al tempo: %s": "Snap notes to the tempo: %s",
+	"Sí": "Yes",
+	"No": "No",
+	"JEFES": "BOSSES",
+	"Juega a todos los jefes finales": "Play every final boss",
+	"TUS CREACIONES": "YOUR CREATIONS",
+	"Las canciones que has grabado tú": "The songs you have recorded",
+	"No hay canciones de jefe.": "There are no boss songs.",
+	"Cascos Rotos: %s desactivadas": "Broken Headphones: %s disabled",
+	" y ": " and ",
+	"Ensayo: el primer 5% no cuenta": "Rehearsal: the first 5% doesn't count",
+	"• Tienes 1 ranura de mejora: se activa tocando dos veces el círculo morado, una vez por canción.":
+		"• You have 1 upgrade slot: double-tap the purple circle to use it, once per song.",
+	"Necesitas: %d %%": "You need: %d %%",
+	"Llevas: %s %%": "You have: %s %%",
+	"Toca otra vez para usar %s": "Tap again to use %s",
+	"Toca 2 veces el círculo — %d uso(s)": "Double-tap the circle — %d use(s)",
+	"La Flecha de Cristal aguanta": "The Glass Arrow holds",
+	"¡La Flecha de Cristal de %s se ha roto!": "The Glass Arrow on %s has broken!",
+	"Esa flecha puntúa x3, pero cada fallo en ella cuenta doble. Cada 25 notas que aciertes en ella, puede romperse (25%).":
+		"That arrow scores x3, but every miss on it counts double. Every 25 notes you hit on it, it may break (25%).",
+	"Los 3 primeros fallos de cada canción en esa flecha no cuentan.":
+		"The first 3 misses of each song on that arrow don't count.",
+	"Puntúa x5, pero sus notas son invisibles el último tramo antes de la línea, y cada fallo en ella cuenta x5.":
+		"Scores x5, but its notes are invisible for the last stretch before the line, and every miss on it counts x5.",
+	"Juegas sin riesgo el primer 5% de la siguiente canción, para verla antes.":
+		"You play the first 5% of the next song risk-free, to see it first.",
+	"+10% al límite de fallos en la siguiente canción: la precisión mínima baja un 10%.":
+		"+10% to the miss limit in the next song: the minimum accuracy drops by 10%.",
+	"Durante 3 segundos las flechas caen por cualquier carril: pulsa la flecha correcta aunque caiga en otro sitio. En esos 3 segundos salen un 70% menos de notas.":
+		"For 3 seconds the arrows fall down any lane: press the right arrow even if it falls somewhere else. During those 3 seconds there are 70% fewer notes.",
+	"Zoom de Cámara + Pista Invertida": "Camera Zoom + Reversed Track",
+	"Durante un tramo, la pista se invierte y la cámara hace zoom al ritmo, las dos cosas a la vez.":
+		"For a stretch, the track is reversed and the camera zooms to the beat, both at the same time.",
+	"Hard Rock": "Hard Rock",
 }

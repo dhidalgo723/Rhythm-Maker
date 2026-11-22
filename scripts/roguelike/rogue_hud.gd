@@ -1,11 +1,19 @@
 class_name RogueHud
 extends Control
 
-## Informacion del roguelike durante la cancion, en la franja libre a la
-## derecha de los carriles: jefe, objetivo, ranura, efectos y avisos.
+## Informacion del roguelike durante la cancion. A la derecha de los carriles:
+## jefe, ranura, efectos y avisos. Arriba a la izquierda, la precision que hace
+## falta para pasar (amarillo) y la que llevas asegurada (roja hasta que la
+## supera, luego verde). Abajo a la derecha, el circulo de la mejora.
 
 const COLUMN_W := 262.0
 const NOTICE_S := 2.4
+## Diametro del circulo de la mejora y tiempo para el segundo toque.
+const CIRCLE_PX := 116.0
+const ARM_S := 2.0
+const NEED_COLOR := Color("ffd23f")
+const BELOW_COLOR := Color("f9393f")
+const ABOVE_COLOR := Color("2ee6a8")
 
 ## Nombre visible de cada efecto activo.
 const EFFECT_NAMES := {
@@ -28,8 +36,11 @@ var prepared: RoguePrepared
 var pm: PlaybackManager
 
 var _boss_label: Label
-var _target_label: Label
-var _target_bar: ProgressBar
+var _need_label: Label
+var _have_label: Label
+## Circulo de la mejora (abajo a la derecha).
+var upgrade_circle: UpgradeCircle
+var _armed_left := 0.0
 var _slot_label: Label
 var _slot_hint: Label
 var _effects_label: Label
@@ -70,14 +81,29 @@ func _build() -> void:
 	col.add_child(_label(Lang.t("Canción %d de %d") % [prepared.boss.index + 1, RogueCatalog.SEQUENCE.size()],
 		13, GuiTheme.TEXT_DIM))
 
-	col.add_child(_spacer(6))
-	_target_label = _label("", 15, GuiTheme.TEXT)
-	col.add_child(_target_label)
-	_target_bar = ProgressBar.new()
-	_target_bar.show_percentage = false
-	_target_bar.custom_minimum_size = Vector2(0, 24)
-	_target_bar.max_value = 100.0
-	col.add_child(_target_bar)
+	# Arriba a la izquierda: lo que hace falta y lo que llevas.
+	var target := VBoxContainer.new()
+	target.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	target.offset_left = 16
+	target.offset_top = 92
+	target.offset_right = 16 + COLUMN_W
+	target.add_theme_constant_override("separation", 2)
+	target.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(target)
+	_need_label = _label(Lang.t("Necesitas: %d %%") % roundi(prepared.min_accuracy), 22, NEED_COLOR)
+	_need_label.add_theme_constant_override("outline_size", 5)
+	target.add_child(_need_label)
+	_have_label = _label("", 22, BELOW_COLOR)
+	_have_label.add_theme_constant_override("outline_size", 5)
+	target.add_child(_have_label)
+
+	upgrade_circle = UpgradeCircle.new()
+	upgrade_circle.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	upgrade_circle.offset_left = -CIRCLE_PX - 36
+	upgrade_circle.offset_right = -36
+	upgrade_circle.offset_top = -CIRCLE_PX - 40
+	upgrade_circle.offset_bottom = -40
+	add_child(upgrade_circle)
 
 	col.add_child(_spacer(6))
 	_slot_label = _label("", 15, GuiTheme.TEXT)
@@ -130,10 +156,40 @@ func show_notice(text: String) -> void:
 	_notice_left = NOTICE_S
 
 
+## Toque en el circulo de la mejora: el primero la arma, el segundo la usa.
+func tap_upgrade() -> void:
+	var run := runtime.run
+	if run.slot_id == "":
+		show_notice(Lang.t("No tienes mejora en la ranura"))
+		return
+	if RogueRuntime._is_passive(run.slot_id):
+		show_notice(Lang.t("%s se activa solo") % runtime.slot_name())
+		return
+	if _armed_left <= 0.0:
+		_set_armed(ARM_S)
+		show_notice(Lang.t("Toca otra vez para usar %s") % runtime.slot_name())
+		return
+	_set_armed(0.0)
+	TouchControls.send_action(RogueRuntime.ACTION, true)
+	TouchControls.send_action(RogueRuntime.ACTION, false)
+
+
+func _set_armed(seconds: float) -> void:
+	_armed_left = seconds
+	upgrade_circle.armed = seconds > 0.0
+
+
 func _refresh_slot() -> void:
 	if runtime == null:
 		return
 	var run := runtime.run
+	var id := run.slot_id
+	var icon_px := roundi(CIRCLE_PX * UpgradeCircle.ICON_PORTION)
+	upgrade_circle.icon = RogueArt.item_texture(RogueCatalog.ItemKind.SLOT, id, icon_px) if id != "" else null
+	upgrade_circle.uses = runtime.uses_left
+	upgrade_circle.dim = id != "" and (RogueRuntime._is_passive(id) or runtime.uses_left <= 0)
+	if id == "" or runtime.uses_left <= 0:
+		_set_armed(0.0)
 	if run.slot_id == "":
 		_slot_label.text = Lang.t("Ranura: vacía")
 		_slot_hint.text = ""
@@ -148,19 +204,22 @@ func _refresh_slot() -> void:
 ## Como se activa la ranura y cuantos usos quedan.
 func _use_hint() -> String:
 	if Mobile.touch:
-		return Lang.t("Botón MEJORA — %d uso(s)") % runtime.uses_left
+		return Lang.t("Toca 2 veces el círculo — %d uso(s)") % runtime.uses_left
 	return Lang.t("Intro o Shift izq. — %d uso(s)") % runtime.uses_left
 
 
 func _process(delta: float) -> void:
 	if pm == null:
 		return
-	# Precision hasta ahora contra la minima: en rojo mientras no llega.
-	var acc := pm.accuracy() if pm.judged() > 0 else 100.0
-	_target_label.text = Lang.t("Precisión: %s %% / %d %%") % [Lang.decimal(acc), roundi(prepared.min_accuracy)]
-	_target_label.add_theme_color_override("font_color",
-		GuiTheme.TEXT if acc >= prepared.min_accuracy else Color("f9393f"))
-	_target_bar.value = acc
+	# Precision asegurada contra la minima: en rojo mientras no llega.
+	var have := pm.secured_accuracy() if pm.is_active() or pm.judged() > 0 else 0.0
+	_have_label.text = Lang.t("Llevas: %s %%") % Lang.decimal(have)
+	_have_label.add_theme_color_override("font_color",
+		ABOVE_COLOR if have >= prepared.min_accuracy else BELOW_COLOR)
+	if _armed_left > 0.0:
+		_armed_left -= delta
+		if _armed_left <= 0.0:
+			_set_armed(0.0)
 
 	var t := pm.get_time_ms()
 	var lines: Array[String] = []
@@ -176,8 +235,9 @@ func _process(delta: float) -> void:
 		lines.append(Lang.t("Escudo del jefe activo"))
 	_effects_label.text = "\n".join(lines)
 	if runtime.run.slot_id != "" and not RogueRuntime._is_passive(runtime.run.slot_id):
-		_slot_hint.text = Lang.t("¡Bloqueada!") if runtime.slot_blocked() \
-			else _use_hint()
+		var blocked := runtime.slot_blocked()
+		_slot_hint.text = Lang.t("¡Bloqueada!") if blocked else _use_hint()
+		upgrade_circle.dim = blocked or runtime.uses_left <= 0
 
 	if _notice_left > 0.0:
 		_notice_left -= delta

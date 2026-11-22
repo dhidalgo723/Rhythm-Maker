@@ -371,7 +371,10 @@ func _open_lane_picker(offer_index: int) -> void:
 	row.add_theme_constant_override("separation", 22)
 	box.add_child(row)
 	var first: Button = null
+	var hidden := Settings.hidden_lanes()
 	for lane in Lanes.DISPLAY_ORDER:
+		if lane in hidden:
+			continue   # el modo de juego no tiene esa flecha
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 4)
 		row.add_child(col)
@@ -439,8 +442,9 @@ func _on_next() -> void:
 	get_tree().change_scene_to_file(PLAY_SCENE)
 
 
+## Ver la partida sin salir de la tienda: el mapa ofrece volver a ella (la
+## partida sigue en estado SHOP y las cajas se quedan como estaban).
 func _on_map() -> void:
-	_run.state = RogueRun.State.MAP
 	get_tree().change_scene_to_file(ROGUE_SCENE)
 
 

@@ -4,7 +4,7 @@ extends Node
 ##   1. TouchControls: columnas, varios dedos, botones por encima de carriles
 ##   2. partida: un dedo en una columna llega al PlaybackManager como su carril,
 ##      y el boton II pausa y reanuda
-##   3. roguelike: el boton MEJORA manda use_upgrade
+##   3. roguelike: el circulo de la mejora, con dos toques, manda use_upgrade
 ##   4. grabacion: tocar un pad graba en su carril
 ##   5. calibracion: cualquier toque cuenta, Volver no
 ## Correr: godot --headless --path . res://tests/smoke_touch.tscn
@@ -18,6 +18,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	AudioServer.set_bus_mute(0, true)
 	Mobile.touch = true
+	Settings.difficulty = "dificil"   # las columnas de abajo son las 5
 	# Headless arranca con una ventana de 64x64: los carriles no caben.
 	get_tree().root.size = Mobile.BASE_SIZE
 	await _wait()
@@ -28,6 +29,8 @@ func _ready() -> void:
 	await _test_recording()
 	await _test_calibration()
 	await _test_scaled()
+	await _test_slide()
+	await _test_normal_mode()
 
 	print("SMOKE TEST %s" % ("FAIL" if _failed else "OK"))
 	get_tree().quit(1 if _failed else 0)
@@ -176,24 +179,24 @@ func _test_upgrade() -> void:
 	var scene: Control = load("res://scenes/play_scene.tscn").instantiate()
 	add_child(scene)
 	await get_tree().create_timer(3.4).timeout
-	var button: Button = null
-	for c in scene.get_children():
-		if c is Button and (c as Button).text == Lang.t("MEJORA"):
-			button = c
-	_check(button != null, "con una mejora en la ranura deberia haber boton MEJORA")
-	if button != null:
+	var circle: UpgradeCircle = scene._rogue_hud.upgrade_circle
+	_check(circle != null and circle.icon != null, "con una mejora en la ranura, el circulo lleva su icono")
+	if circle != null:
 		var uses: int = scene._rogue.uses_left
 		_seen.clear()
-		await _tap(1, button.get_global_rect().get_center())
-		_check(["use_upgrade", true] in _seen, "MEJORA deberia mandar use_upgrade (llego %s)" % str(_seen))
-		_check(scene._rogue.uses_left == uses - 1, "MEJORA deberia gastar un uso")
+		await _tap(1, circle.get_global_rect().get_center())
+		_check(not ["use_upgrade", true] in _seen, "un toque solo arma la mejora (llego %s)" % str(_seen))
+		_check(circle.armed, "tras un toque, el circulo queda armado")
+		await _tap(1, circle.get_global_rect().get_center())
+		_check(["use_upgrade", true] in _seen, "el segundo toque manda use_upgrade (llego %s)" % str(_seen))
+		_check(scene._rogue.uses_left == uses - 1, "el segundo toque gasta un uso")
 
 	scene._pm.stop()
 	scene.queue_free()
 	Session.rogue_prepared = null
 	Session.rogue_run = null
 	await _wait()
-	print("[roguelike] el boton MEJORA activa la ranura")
+	print("[roguelike] el circulo de la mejora se usa con dos toques")
 
 
 # --- 4 ---
@@ -229,6 +232,66 @@ func _test_calibration() -> void:
 	scene.queue_free()
 	await _wait()
 	print("[calibracion] cualquier toque cuenta")
+
+
+# --- 7 ---
+## Deslizar: el dedo suelta la columna que deja y pulsa la nueva, con la
+## fuerza de "deslizando".
+func _test_slide() -> void:
+	var tc := TouchControls.new()
+	tc.columns = func() -> Array[float]: return [100.0, 200.0, 300.0, 400.0, 500.0]
+	add_child(tc)
+	await _wait()
+	var strengths: Array[float] = []
+	var grab := func(ev: InputEvent) -> void:
+		if ev is InputEventAction and ev.pressed:
+			strengths.append((ev as InputEventAction).strength)
+	_seen.clear()
+	await _touch(0, Vector2(100, 300), true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	for x in [150.0, 210.0, 320.0]:
+		drag.position = Vector2(x, 300)
+		Input.parse_input_event(drag)
+		await _wait(1)
+	await _touch(0, Vector2(320, 300), false)
+	var a := Lanes.ACTIONS
+	var o := Lanes.DISPLAY_ORDER
+	var expected := [[a[o[0]], true], [a[o[0]], false], [a[o[1]], true], [a[o[1]], false], [a[o[2]], true],
+		[a[o[2]], false]]
+	_check(_seen == expected, "deslizar: se esperaba %s y llego %s" % [str(expected), str(_seen)])
+	_check(PlaybackManager.is_slide(_slide_event()), "una pulsacion al deslizar se reconoce como tal")
+	tc.queue_free()
+	await _wait()
+	print("[deslizar] el dedo pulsa las columnas por las que pasa")
+
+
+func _slide_event() -> InputEventAction:
+	var ev := InputEventAction.new()
+	ev.action = "lane_0"
+	ev.pressed = true
+	ev.strength = TouchControls.SLIDE_STRENGTH
+	return ev
+
+
+# --- 8 ---
+## Modo Normal (sin espacio): 4 columnas en la partida.
+func _test_normal_mode() -> void:
+	Settings.difficulty = "normal"
+	Session.rogue_prepared = null
+	Session.free_abilities = []
+	Session.free_boss = ""
+	Session.selected_song = _tone_entry()
+	var scene: Control = load("res://scenes/play_scene.tscn").instantiate()
+	add_child(scene)
+	await _wait(3)
+	var cols: Array[float] = scene._field.base_columns()
+	_check(cols.size() == 4, "modo Normal: 4 columnas (hay %d)" % cols.size())
+	_check(not Lanes.SPACE in scene._touch.order, "modo Normal: sin columna de espacio")
+	scene.queue_free()
+	Settings.difficulty = "dificil"
+	await _wait()
+	print("[modos] Normal tiene 4 columnas")
 
 
 # --- 6 ---

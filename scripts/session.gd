@@ -13,6 +13,11 @@ var selected_song: SongEntry = null
 ## Habilidades de jefe que el jugador ha puesto a la cancion (vacio = ninguna).
 ## Se quedan para Reintentar y como seleccion inicial la proxima vez.
 var free_abilities: Array[String] = []
+## Jefe de Juego Libre que se esta jugando (combinacion de RogueCatalog.
+## FINAL_COMBOS), o "" si es una cancion tuya.
+var free_boss := ""
+## Apartado de Juego Libre abierto: "" (elegir), "bosses" o "creations".
+var free_section := ""
 
 # --- Modo roguelike ---
 ## Partida en curso (null si no hay ninguna).

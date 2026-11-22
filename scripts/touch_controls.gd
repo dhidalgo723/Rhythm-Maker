@@ -13,6 +13,11 @@ extends Control
 ##
 ## Varios dedos a la vez: cada uno recuerda su carril hasta que se levanta, y
 ## un carril solo se suelta cuando no queda ningun dedo encima.
+##
+## Deslizar: un dedo que pasa de una columna a otra suelta la que deja y pulsa
+## la nueva, asi que barriendo se tocan todas las teclas por las que pasa. Esas
+## pulsaciones llegan con SLIDE_STRENGTH: si en la columna no hay nota, el
+## PlaybackManager no lo cuenta como fallo.
 
 ## Carril especial: un toque de calibracion (cualquier sitio de la pantalla).
 const TAP := -2
@@ -20,9 +25,14 @@ const TAP := -2
 const ON_BUTTON := -3
 ## Margen extra alrededor de los botones: un dedo es menos preciso que el raton.
 const BUTTON_SLOP := 10.0
+## Fuerza de la accion de un toque normal y de un dedo que entra deslizando.
+const TAP_STRENGTH := 1.0
+const SLIDE_STRENGTH := 0.5
 
 ## Centro x (global) de cada posicion en pantalla, de izquierda a derecha.
 var columns: Callable
+## Carril (id) de cada columna, en el mismo orden que `columns`.
+var order: Array[int] = Lanes.DISPLAY_ORDER.duplicate()
 ## Por encima de esta y (global) no hay carriles: ahi va el HUD.
 var top_y := 0.0
 ## Toda la pantalla es un toque de calibracion.
@@ -65,7 +75,7 @@ func lane_at(pos: Vector2) -> int:
 	for i in xs.size():
 		var right := INF if i == xs.size() - 1 else (float(xs[i]) + float(xs[i + 1])) * 0.5
 		if pos.x < right:
-			return Lanes.DISPLAY_ORDER[i]
+			return order[i] if i < order.size() else -1
 	return -1
 
 
@@ -74,6 +84,10 @@ func is_held(lane: int) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		_finger_moved(d.index, d.position)
+		return
 	if not (event is InputEventScreenTouch):
 		return
 	var t := event as InputEventScreenTouch
@@ -115,6 +129,27 @@ func _finger_down(index: int, pos: Vector2) -> void:
 		queue_redraw()
 
 
+## Un dedo que se mueve a otra columna suelta la suya y pulsa la nueva.
+func _finger_moved(index: int, pos: Vector2) -> void:
+	if not _fingers.has(index):
+		return
+	var from: int = _fingers[index]
+	if from < 0 or not active.call():
+		return
+	var to := lane_at(pos)
+	if to < 0 or to == from:
+		return
+	get_viewport().set_input_as_handled()
+	_fingers[index] = to
+	_held[from] = maxi(0, _held[from] - 1)
+	if _held[from] == 0:
+		send_action(Lanes.ACTIONS[from], false)
+	_held[to] += 1
+	if _held[to] == 1:
+		send_action(Lanes.ACTIONS[to], true, SLIDE_STRENGTH)
+	queue_redraw()
+
+
 func _finger_up(index: int) -> void:
 	if not _fingers.has(index):
 		return
@@ -139,11 +174,11 @@ func _exit_tree() -> void:
 	release_all()
 
 
-static func send_action(action: String, pressed: bool) -> void:
+static func send_action(action: String, pressed: bool, strength: float = TAP_STRENGTH) -> void:
 	var ev := InputEventAction.new()
 	ev.action = action
 	ev.pressed = pressed
-	ev.strength = 1.0 if pressed else 0.0
+	ev.strength = strength if pressed else 0.0
 	Input.parse_input_event(ev)
 
 
@@ -163,8 +198,8 @@ func _draw() -> void:
 	var left := 0.0
 	for i in xs.size():
 		var right := size.x if i == xs.size() - 1 else (float(xs[i]) + float(xs[i + 1])) * 0.5 - origin.x
-		var lane: int = Lanes.DISPLAY_ORDER[i]
-		if _held[lane] > 0:
+		var lane: int = order[i] if i < order.size() else -1
+		if lane >= 0 and _held[lane] > 0:
 			draw_rect(Rect2(left, top, right - left, size.y - top), Color(Lanes.COLORS[lane], 0.10))
 		if i < xs.size() - 1:
 			draw_line(Vector2(right, top), Vector2(right, size.y), Color(1, 1, 1, 0.06), 2.0)

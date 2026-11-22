@@ -73,11 +73,11 @@ func _ready() -> void:
 			return
 		_chart = _entry.chart
 		_length_ms = maxf(_stream.get_length() * 1000.0, 1.0)
-		if not Session.free_abilities.is_empty():
-			_apply_free_abilities()
+		_prepare_free()
 
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
+	_field.set_order(_rules.lane_order())
 
 	# La raiz sigue viva en pausa para poder despausar; lo que se congela es el
 	# juego en si, marcado como pausable mas abajo.
@@ -121,6 +121,7 @@ func _build_touch() -> void:
 		return
 	_touch = TouchControls.new()
 	_touch.columns = _field.base_columns
+	_touch.order = _field.order
 	_touch.top_y = PlayField.TOP_MARGIN
 	_touch.active = func() -> bool: return _started and not _paused and not _results.visible
 	add_child(_touch)
@@ -138,40 +139,33 @@ func _build_touch() -> void:
 	add_child(_pause_btn)
 	_touch.add_button(_pause_btn, _on_cancel)
 
-	# Mejora de la ranura (Intro / Shift en el PC): arriba a la izquierda,
-	# lejos de donde descansan los pulgares para no gastarla sin querer.
-	var run: RogueRun = Session.rogue_run
-	if _prepared != null and run != null and run.slot_id != "" \
-			and not RogueRuntime._is_passive(run.slot_id):
-		var up := Button.new()
-		up.text = Lang.t("MEJORA")
-		up.theme_type_variation = "BigButton"
-		up.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		up.offset_left = 16
-		up.offset_right = SIDE_COLUMN_W - 16
-		up.offset_top = 100
-		up.offset_bottom = 156
-		add_child(up)
-		_touch.add_button(up, func() -> void:
-			TouchControls.send_action(RogueRuntime.ACTION, true)
-			TouchControls.send_action(RogueRuntime.ACTION, false))
+	# Mejora de la ranura (Intro / Shift en el PC): el circulo morado de abajo
+	# a la derecha, que se toca dos veces para no gastarla sin querer.
+	if _rogue_hud != null:
+		_touch.add_button(_rogue_hud.upgrade_circle, _rogue_hud.tap_upgrade)
 
 
-## Juego Libre con habilidades: se aplican igual que en el roguelike, sobre una
-## copia del chart (la grabacion guardada no cambia). Cada intento las tira de
-## nuevo: los tramos y carriles al azar cambian al reintentar.
-func _apply_free_abilities() -> void:
+## Juego Libre: el modo de juego y el ajuste al tempo (y las habilidades, si
+## las hay) se aplican sobre una copia del chart: la grabacion guardada no
+## cambia. Cada intento tira las habilidades de nuevo: los tramos y carriles al
+## azar cambian al reintentar. Un Jefe de Juego Libre va a la velocidad del
+## roguelike.
+func _prepare_free() -> void:
 	var p := RoguePrepared.new()
 	p.chart = _entry.chart.duplicate_chart()
 	p.rules = PlayRules.new()
+	if Session.free_boss != "":
+		p.rules.travel_time_ms = RogueCatalog.travel_ms(RogueCatalog.Size.FINAL)
 	var last := 0
 	for n in p.chart.notes:
 		last = maxi(last, n.end_ms())
 	var end := float(p.chart.end_ms) if p.chart.end_ms > 0 else last + PlaybackManager.AFTER_LAST_NOTE_MS
 	p.length_ms = minf(_length_ms, end)
-	var r := RandomNumberGenerator.new()
-	r.randomize()
-	RogueBuilder.apply_abilities(Session.free_abilities, p, r)
+	RogueBuilder.prepare_chart(p)
+	if not Session.free_abilities.is_empty():
+		var r := RandomNumberGenerator.new()
+		r.randomize()
+		RogueBuilder.apply_abilities(Session.free_abilities, p, r)
 	_chart = p.chart
 	_rules = p.rules
 	_free_notices = p.notices
@@ -192,7 +186,8 @@ func _build_free_abilities_column() -> void:
 	var lines: Array[String] = []
 	for id in Session.free_abilities:
 		lines.append("• " + RogueCatalog.ability_name(id))
-	var title := _mk_label(Lang.t("HABILIDADES"), 15)
+	var title := _mk_label(Lang.t("Jefe Final: %s") % RogueCatalog.combo_name(Session.free_boss)
+		if Session.free_boss != "" else Lang.t("HABILIDADES"), 15)
 	title.add_theme_color_override("font_color", Color("ff9f43"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	col.add_child(title)
@@ -286,7 +281,7 @@ func _build_ui() -> void:
 	_countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_countdown)
 
-	var hint := _mk_label(Lang.t("Toca tu carril   -   II para pausar") if Mobile.touch
+	var hint := _mk_label(Lang.t("Toca o desliza por los carriles   -   II para pausar") if Mobile.touch
 		else Lang.t("%s   -   Esc para pausar") % Lanes.keys_hint(), 14)
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.offset_top = -30

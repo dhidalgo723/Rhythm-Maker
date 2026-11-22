@@ -11,9 +11,9 @@ extends Control
 ## invertida, notas camufladas, fantasma...) se leen de las reglas del
 ## PlaybackManager: este nodo solo dibuja, nunca decide.
 
-## Factor de escala del pixel art: celdas de 16 px -> 112 px. Entero, para que
-## cada pixel del sprite ocupe un bloque exacto y no quede borroso ni irregular.
-const SCALE := 7
+## Factor de escala del pixel art: celdas de 16 px -> 123 px (un 10% mas que
+## los 112 px originales, para que se vean y se toquen mejor en el movil).
+const SCALE := 7.7
 const CELL_PX := KeyIcons.CELL * SCALE
 const LANE_W := float(CELL_PX)
 const LANE_GAP := 10.0
@@ -57,6 +57,9 @@ const ARROW_POLY: Array[Vector2] = [
 ]
 
 var manager: PlaybackManager
+## Carriles en pantalla, de izquierda a derecha (el modo de juego puede quitar
+## algunos: ver PlayRules.lane_order). Cambiarlo con set_order().
+var order: Array[int] = Lanes.DISPLAY_ORDER.duplicate()
 
 var _held := PackedByteArray()
 var _flash := PackedFloat32Array()   # segundos restantes de destello por carril
@@ -75,8 +78,15 @@ func _ready() -> void:
 	_held.resize(Lanes.COUNT)
 	_flash.resize(Lanes.COUNT)
 	_slot_pos.resize(Lanes.COUNT)
+	set_order(order)
+
+
+func set_order(lanes: Array[int]) -> void:
+	order = lanes.duplicate()
+	_slot_pos.resize(Lanes.COUNT)
 	for lane in Lanes.COUNT:
-		_slot_pos[lane] = Lanes.display_index(lane)
+		_slot_pos[lane] = maxi(0, order.find(lane))
+	queue_redraw()
 
 
 func bind(pm: PlaybackManager) -> void:
@@ -107,17 +117,17 @@ func receptor_y() -> float:
 
 ## Centro horizontal de un carril (por id), segun su posicion en pantalla.
 func lane_x(lane: int) -> float:
-	var total := Lanes.COUNT * LANE_W + (Lanes.COUNT - 1) * LANE_GAP
+	var total := order.size() * LANE_W + (order.size() - 1) * LANE_GAP
 	return (size.x - total) * 0.5 + _slot_pos[lane] * (LANE_W + LANE_GAP) + LANE_W * 0.5
 
 
 ## Centros x globales de las posiciones en pantalla sin efectos de jefe (las
 ## columnas tactiles: no se mueven con la Inversion, igual que las teclas).
 func base_columns() -> Array[float]:
-	var total := Lanes.COUNT * LANE_W + (Lanes.COUNT - 1) * LANE_GAP
+	var total := order.size() * LANE_W + (order.size() - 1) * LANE_GAP
 	var x0 := global_position.x + (size.x - total) * 0.5 + LANE_W * 0.5
 	var out: Array[float] = []
-	for i in Lanes.COUNT:
+	for i in order.size():
 		out.append(x0 + i * (LANE_W + LANE_GAP))
 	return out
 
@@ -136,10 +146,10 @@ func _rules() -> PlayRules:
 
 ## Inversion: izquierda y derecha intercambian su sitio en pantalla.
 func _target_slot(lane: int, t: float) -> float:
-	var slot := Lanes.display_index(lane)
+	var slot := maxi(0, order.find(lane))
 	if _playing() and manager.is_effect_active(TimedEffect.INVERT, t):
-		var left := Lanes.display_index(0)
-		var right := Lanes.display_index(3)
+		var left := order.find(0)
+		var right := order.find(3)
 		if lane == 0:
 			slot = right
 		elif lane == 3:
@@ -153,7 +163,7 @@ func _draw() -> void:
 	var reversed := _playing() and manager.is_effect_active(TimedEffect.REVERSE, t)
 
 	# Zoom de Camara: late con el beat, centrado en la pantalla.
-	if _playing() and rules.zoom:
+	if _playing() and (rules.zoom or manager.is_effect_active(TimedEffect.ZOOM, t)):
 		var s := 1.0 + ZOOM_AMP * _beat_pulse(t)
 		var pivot := size * 0.5
 		draw_set_transform(pivot * (1.0 - s), 0.0, Vector2(s, s))
@@ -164,13 +174,13 @@ func _draw() -> void:
 	var travel_px := spawn_y - rec_y   # negativo en normal: las notas bajan
 
 	# Columnas de fondo, con un toque del color del carril.
-	for lane in Lanes.DISPLAY_ORDER:
+	for lane in order:
 		var cx := lane_x(lane)
 		var alpha := 0.015 if _disabled(lane) else 0.05
 		draw_rect(Rect2(cx - LANE_W * 0.5, 0.0, LANE_W, size.y), Color(Lanes.COLORS[lane], alpha))
 
 	# Receptores: hundidos y apagados en reposo, encendidos al pulsar.
-	for lane in Lanes.DISPLAY_ORDER:
+	for lane in order:
 		var center := Vector2(_wave_x(lane, rec_y, t), rec_y)
 		if _disabled(lane):
 			_draw_key(center, lane, KeyIcons.Variant.PRESSED, false, Color(1, 1, 1, 0.22))
@@ -188,7 +198,7 @@ func _draw() -> void:
 	var base_travel := manager.rules.travel_time_ms if manager.rules.travel_time_ms > 0 \
 		else Settings.travel_time_ms
 	var travel := float(base_travel) / maxf(_scroll, 0.05)
-	for lane in Lanes.DISPLAY_ORDER:
+	for lane in order:
 		var notes := manager.lane_notes(lane)
 		var i := manager.lane_head(lane)
 		while i < notes.size():

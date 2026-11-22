@@ -25,6 +25,19 @@ var travel_time_ms := DEFAULT_TRAVEL_MS
 
 var last_audio_dir := "user://"
 
+## Modo de juego: que carriles hay.
+##   facil:   izquierda, espacio y derecha (sin arriba ni abajo)
+##   normal:  las cuatro flechas (sin espacio)
+##   dificil: los cinco carriles
+const DIFFICULTIES: Array[String] = ["facil", "normal", "dificil"]
+const DIFFICULTY_NAMES := {"facil": "Modo Fácil", "normal": "Modo Normal", "dificil": "Modo Difícil"}
+const HIDDEN_LANES := {"facil": [1, 2], "normal": [4], "dificil": []}
+var difficulty := "normal"
+
+## Ajustar al pulso de la cancion las notas que caen casi en el (solo en las
+## canciones que saben su tempo: las del roguelike y los jefes).
+var snap_to_tempo := true
+
 ## Idioma de la interfaz ("es" / "en", ver Lang). Vacio hasta leer la config:
 ## sin config se elige segun el idioma del sistema.
 var language := ""
@@ -94,6 +107,17 @@ func _cmdline_language() -> String:
 	return language
 
 
+## Carriles que el modo de juego quita.
+func hidden_lanes() -> Array[int]:
+	var out: Array[int] = []
+	out.assign(HIDDEN_LANES.get(difficulty, []))
+	return out
+
+
+static func difficulty_name(id: String) -> String:
+	return Lang.t(DIFFICULTY_NAMES.get(id, id))
+
+
 func set_language(code: String) -> void:
 	language = code
 	Lang.apply(code)
@@ -107,6 +131,10 @@ func load_settings() -> void:
 	var version := int(cfg.get_value("meta", "version", 1))
 	offset_ms = int(cfg.get_value("timing", "offset_ms", offset_ms))
 	travel_time_ms = int(cfg.get_value("gameplay", "travel_time_ms", travel_time_ms))
+	difficulty = str(cfg.get_value("gameplay", "difficulty", difficulty))
+	if not difficulty in DIFFICULTIES:
+		difficulty = "normal"
+	snap_to_tempo = bool(cfg.get_value("gameplay", "snap_to_tempo", snap_to_tempo))
 	last_audio_dir = str(cfg.get_value("paths", "last_audio_dir", last_audio_dir))
 	language = str(cfg.get_value("general", "language", language))
 	if language == "" and version < 3:
@@ -149,6 +177,8 @@ func save_settings() -> void:
 	cfg.set_value("meta", "version", SETTINGS_VERSION)
 	cfg.set_value("timing", "offset_ms", offset_ms)
 	cfg.set_value("gameplay", "travel_time_ms", travel_time_ms)
+	cfg.set_value("gameplay", "difficulty", difficulty)
+	cfg.set_value("gameplay", "snap_to_tempo", snap_to_tempo)
 	cfg.set_value("paths", "last_audio_dir", last_audio_dir)
 	cfg.set_value("general", "language", language)
 	cfg.set_value("input", "key_bindings", key_bindings)

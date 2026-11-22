@@ -19,6 +19,7 @@ const SILENCE := "silence"                 ## Silencio: se corta la musica
 const SCROLL := "scroll"                   ## data.mult: velocidad de caida (x1.5 = mas rapido)
 const INVERT := "invert"                   ## Inversion: izquierda y derecha cambian de sitio
 const REVERSE := "reverse"                 ## Pista Invertida: las notas suben desde abajo
+const ZOOM := "zoom"                       ## Zoom de Camara solo durante el tramo
 
 var id := ""
 var start_ms := 0.0

@@ -16,13 +16,18 @@ var travel_time_ms := 0
 
 # --- Por carril (indice = id de carril) ---
 var lane_score_mult := PackedFloat32Array()   ## Dorada x1.75, Cristal x2.5, Hucha x0.75...
-var lane_miss_weight := PackedInt32Array()    ## Cristal: cada fallo cuenta 2
+var lane_miss_weight := PackedInt32Array()    ## Cristal: cada fallo cuenta 2, Maldita 5
 var lane_window_mult := PackedFloat32Array()  ## Iman: ventana x1.5
-var shield_lanes: Array[int] = []             ## Escudo: el primer fallo no cuenta
+var shield_lanes: Array[int] = []             ## Escudo: los primeros fallos no cuentan
+var shield_misses := 3                        ## ...cuantos (por cancion y carril)
 var unbreakable_hold_lanes: Array[int] = []   ## Hielo: las largas no se rompen
 var coin_lanes: Array[int] = []               ## Hucha: los perfectos dan monedas
 var cursed_lanes: Array[int] = []             ## Maldita: invisibles al final del recorrido
 var disabled_lanes: Array[int] = []           ## Cascos Rotos / Cuerda Rota: sin notas
+## Modo de juego (Ajustes): carriles que ni se dibujan ni tienen notas.
+var hidden_lanes: Array[int] = []
+## Flecha de Cristal: carril -> {"every": aciertos, "chance": 0..1}.
+var fragile_lanes := {}
 
 # --- Ventanas ---
 var perfect_window_mult := 1.0                ## Ventana Estrecha: x0.5
@@ -54,6 +59,33 @@ func _init() -> void:
 	lane_miss_weight.fill(1)
 	lane_window_mult.resize(Lanes.COUNT)
 	lane_window_mult.fill(1.0)
+
+
+## Carriles en pantalla, de izquierda a derecha (sin los que quita el modo).
+func lane_order() -> Array[int]:
+	var out: Array[int] = []
+	for lane in Lanes.DISPLAY_ORDER:
+		if not lane in hidden_lanes:
+			out.append(lane)
+	return out
+
+
+## Flechas de direccion que existen en este modo (y no estan rotas).
+func direction_lanes() -> Array[int]:
+	var out: Array[int] = []
+	for lane in Settings.DIRECTION_LANES:
+		if not lane in hidden_lanes and not lane in disabled_lanes:
+			out.append(lane)
+	return out
+
+
+## Lo que no se puede tocar: carriles quitados por el modo o desactivados.
+func unplayable_lanes() -> Array[int]:
+	var out: Array[int] = hidden_lanes.duplicate()
+	for lane in disabled_lanes:
+		if not lane in out:
+			out.append(lane)
+	return out
 
 
 func add_effect(id: String, from_ms: float, to_ms: float, data: Dictionary = {}) -> TimedEffect:

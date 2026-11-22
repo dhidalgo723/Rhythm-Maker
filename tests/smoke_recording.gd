@@ -14,6 +14,7 @@ var _expected: Array[float] = []
 
 
 func _ready() -> void:
+	Settings.difficulty = "dificil"   # la prueba toca los 5 carriles
 	var abs_path := ProjectSettings.globalize_path("res://").path_join(AUDIO)
 	var stream := AudioLoader.load_stream(abs_path)
 	if stream == null:
