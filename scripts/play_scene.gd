@@ -140,7 +140,7 @@ func _build_touch() -> void:
 	_touch.add_button(_pause_btn, _on_cancel)
 
 	# Mejora de la ranura (Intro / Shift en el PC): el circulo morado de abajo
-	# a la derecha, que se toca dos veces para no gastarla sin querer.
+	# a la derecha, con un toque.
 	if _rogue_hud != null:
 		_touch.add_button(_rogue_hud.upgrade_circle, _rogue_hud.tap_upgrade)
 

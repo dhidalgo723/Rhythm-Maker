@@ -14,8 +14,11 @@ var rules: PlayRules
 var length_ms := 0.0
 ## Notas reales que se pueden tocar (sin senuelos ni carriles desactivados).
 var notes := 0
-## Precision con la que hay que acabar (70%, mas o menos segun consumibles).
+## Precision con la que hay que acabar (segun el tamano, mas o menos segun
+## consumibles).
 var min_accuracy := RogueCatalog.MIN_ACCURACY
+## Cuanto se ensancha Perfecto por las monedas (0.06 = +6 %).
+var coin_window_bonus := 0.0
 ## Usos de la mejora de ranura en esta cancion (2 con Grabadora).
 var slot_uses := 1
 var money_mult := 1.0

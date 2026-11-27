@@ -11,10 +11,16 @@ config_version=5
 [application]
 
 config/name="Beat Drop Phone"
+config/version="1.2"
 run/main_scene="res://scenes/intro_scene.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.6", "Forward Plus")
-config/icon="res://icon.svg"
+config/icon="res://icons/icon.png"
+
+[audio]
+
+general/ios/session_category=3
+general/ios/mix_with_others=false
 
 [autoload]
 
@@ -28,6 +34,10 @@ Mobile="*res://scripts/mobile.gd"
 [display]
 
 window/handheld/orientation=4
+window/ios/hide_home_indicator=true
+window/ios/hide_status_bar=true
+window/ios/suppress_ui_gesture=true
+window/ios/allow_high_refresh_rate=true
 
 [input]
 

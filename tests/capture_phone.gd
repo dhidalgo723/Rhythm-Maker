@@ -45,7 +45,24 @@ func _ready() -> void:
 	free.call("_show_section", "bosses")
 	await _wait(0.4)
 	await _shoot("phone_libre_jefes")
+	free.call("_open_boss_choice", "techno", RoguePool.load_pool().find("coleccionista")["entry"])
+	await _wait(0.3)
+	await _shoot("phone_libre_jefe_eleccion")
 	free.queue_free()
+
+	var shop_run := RogueRun.create(RoguePool.load_pool(), SEED)
+	shop_run.index = 1
+	shop_run.money = 30
+	shop_run.state = RogueRun.State.SHOP
+	shop_run.roll_offers()
+	Session.rogue_run = shop_run
+	var shop: Node = load("res://scenes/rogue_shop.tscn").instantiate()
+	add_child(shop)
+	await _wait(0.4)
+	(shop.get("_reroll_btn") as Button).grab_focus()
+	await _wait(0.2)
+	await _shoot("phone_tienda_recargar")
+	shop.queue_free()
 
 	var settings: Node = load("res://scenes/settings_scene.tscn").instantiate()
 	add_child(settings)
@@ -53,10 +70,14 @@ func _ready() -> void:
 	settings.call("_on_tab_pressed", 1)
 	await _wait(0.3)
 	await _shoot("phone_ajustes_juego")
+	settings.call("_on_tab_pressed", 2)
+	await _wait(0.3)
+	await _shoot("phone_ajustes_volumen")
 	settings.queue_free()
 
 	var run := RogueRun.create(RoguePool.load_pool(), SEED)
 	run.slot_id = "metronomo"
+	run.money = 25
 	run.arrows = {3: {"id": "cristal", "songs_left": -1}}
 	Session.rogue_run = run
 	Session.rogue_prepared = run.prepare_song()
@@ -65,11 +86,22 @@ func _ready() -> void:
 	await _wait(3.2)
 	await _bot(play, 4.0)
 	await _shoot("phone_partida")
-	play._rogue_hud.tap_upgrade()
-	await _wait(0.2)
-	await _shoot("phone_partida_mejora_armada")
 	play._pm.stop()
 	play.queue_free()
+
+	# Jefe final: la precision empieza en 100 y baja con los fallos.
+	run.index = RogueCatalog.SEQUENCE.size() - 1
+	Session.rogue_prepared = run.prepare_song()
+	var boss: Control = load("res://scenes/play_scene.tscn").instantiate()
+	add_child(boss)
+	await _wait(3.2)
+	await _bot(boss, 2.0)
+	for i in 6:
+		boss._pm.judge_press(Lanes.COUNT - 1 if Settings.difficulty == "dificil" else 0, boss._pm.get_time_ms() + 9000.0)
+	await _wait(0.3)
+	await _shoot("phone_jefe_final")
+	boss._pm.stop()
+	boss.queue_free()
 	Session.rogue_prepared = null
 
 	# Juego Libre en modo Facil: 3 carriles.
@@ -84,7 +116,62 @@ func _ready() -> void:
 	await _shoot("phone_modo_facil")
 	easy._pm.stop()
 	easy.queue_free()
+
+	# Notas Camufladas: se ven normales y grises a ratos.
+	var run3 := RogueRun.create(RoguePool.load_pool(), SEED)
+	run3.current_boss().abilities.assign(["camufladas"])
+	Session.rogue_run = run3
+	Session.rogue_prepared = run3.prepare_song()
+	var camo: Control = load("res://scenes/play_scene.tscn").instantiate()
+	add_child(camo)
+	await _wait(3.2)
+	await _bot(camo, 2.5)
+	for want in [false, true]:
+		var limit := Time.get_ticks_msec() + 15000
+		while Time.get_ticks_msec() < limit and (PlayField.camouflaged_at(camo._pm.get_time_ms()) != want
+				or _notes_on_screen(camo) < 2):
+			await get_tree().process_frame
+		print("camufladas %s: t=%.0f notas=%d activo=%s" % [want, camo._pm.get_time_ms(), _notes_on_screen(camo), camo._pm.is_active()])
+		await _shoot("phone_camufladas_%s" % ("grises" if want else "normales"))
+	camo._pm.stop()
+	camo.queue_free()
+
+	# iPhone: muesca / isla a los lados y barra de inicio abajo.
+	Mobile.fake_safe_margins = Vector4(60, 0, 60, 24)
+	Mobile.safe_margins = Mobile.fake_safe_margins
+	Settings.difficulty = "dificil"
+	var menu2: Control = load("res://scenes/main_menu.tscn").instantiate()
+	add_child(menu2)
+	Mobile.fit_to_safe_area(menu2)
+	await _wait(0.4)
+	await _shoot("phone_iphone_menu")
+	menu2.queue_free()
+	var run2 := RogueRun.create(RoguePool.load_pool(), SEED)
+	Session.rogue_run = run2
+	Session.rogue_prepared = run2.prepare_song()
+	var ip: Control = load("res://scenes/play_scene.tscn").instantiate()
+	add_child(ip)
+	Mobile.fit_to_safe_area(ip)
+	await _wait(3.2)
+	await _bot(ip, 2.0)
+	await _shoot("phone_iphone_partida")
+	ip._pm.stop()
+	ip.queue_free()
+	Mobile.fake_safe_margins = null
+	Mobile.safe_margins = Vector4.ZERO
 	get_tree().quit()
+
+
+## Notas pendientes que se ven cayendo ahora mismo.
+func _notes_on_screen(scene: Control) -> int:
+	var pm: PlaybackManager = scene._pm
+	var t := pm.get_time_ms()
+	var n := 0
+	for lane in Lanes.COUNT:
+		for pn: PlayNote in pm.lane_notes(lane):
+			if pn.state == PlayNote.State.PENDING and pn.time_ms > t + 150 and pn.time_ms < t + pm.rules.travel_time_ms * 0.9:
+				n += 1
+	return n
 
 
 ## Toca las notas a su tiempo, sin senuelos, directamente en el manager.

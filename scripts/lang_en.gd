@@ -182,7 +182,8 @@ const TEXT := {
 	"Mejoras de flecha": "Arrow upgrades",
 	"Consumibles": "Consumables",
 	"Cuanto más cerca del momento justo toques, más puntos:": "The closer to the exact moment you tap, the more points:",
-	"• Cada acierto suma hasta %d puntos extra según el combo.": "• Each hit adds up to %d extra points depending on your combo.",
+	"• Perfecto y Bueno suman hasta %d puntos extra según el combo.": "• Perfect and Good add up to %d extra points depending on your combo.",
+	"• Normal y Vaya... cortan el combo.": "• Normal and Meh... break your combo.",
 	"• Debajo del juicio se avisa si tocaste pronto o tarde.": "• Under the rating you're told whether you tapped early or late.",
 	"• En Juego Libre no hay límite de fallos: solo se cuentan.": "• Free Play has no miss limit: misses are just counted.",
 	"• Las notas largas hay que mantenerlas pulsadas hasta el final.": "• Long notes must be held down until the end.",
@@ -191,8 +192,8 @@ const TEXT := {
 	"El último jefe trae una de estas combinaciones de habilidades.": "The last boss brings one of these ability combos.",
 
 	# --- Roguelike: portada y mapa ---
-	"5 canciones seguidas: Pequeña, Mediana, Mediana, Grande y el Jefe.":
-		"5 songs in a row: Small, Medium, Medium, Big, then the Boss.",
+	"6 canciones seguidas: Pequeña, Mediana, Mediana, Grande, Grande y el Jefe.":
+		"6 songs in a row: Small, Medium, Medium, Big, Big, then the Boss.",
 	"• Tienes 1 ranura de mejora: se activa con Intro o Shift izquierdo, una vez por canción.":
 		"• You have 1 upgrade slot: activate it with Enter or Left Shift, once per song.",
 	"• Las habilidades de los jefes pequeños y medianos se ven desde el principio; las de los grandes y el Jefe, al empezar la canción.":
@@ -200,8 +201,8 @@ const TEXT := {
 	"• Cada canción se toca entera, y las notas aparecen %s s antes de llegar.":
 		"• Each song is played in full, and notes appear %s s before they arrive.",
 	"Canción: %s · %s": "Song: %s · %s",
-	"• Para pasar una canción hay que acabarla con al menos un %d %% de precisión (un %d %% en el Jefe).":
-		"• To clear a song you must finish it with at least %d %% accuracy (%d %% against the Boss).",
+	"• Para pasar una canción hay que acabarla con al menos esta precisión: Pequeña %d %%, Mediana %d %%, Grande %d %% y el Jefe %d %%.":
+		"• To clear a song you must finish it with at least this accuracy: Small %d %%, Medium %d %%, Big %d %% and the Boss %d %%.",
 	"• Si acabas por debajo, la partida vuelve a empezar desde cero.": "• If you finish below that, the run starts over from scratch.",
 	"• Al pasar una canción ganas dinero según cuánto superaste esa precisión, y entras a la venta de garaje.":
 		"• Clearing a song earns money based on how far you beat that accuracy, and takes you to the garage sale.",
@@ -426,7 +427,8 @@ const TEXT := {
 	"Pista Invertida": "Reversed Track",
 	"Las notas suben desde abajo durante un tramo de la canción.": "Notes rise from the bottom for a stretch of the song.",
 	"Notas Camufladas": "Camouflaged Notes",
-	"Todas las notas se vuelven del mismo color y sin icono de dirección.": "All notes turn the same color with no direction icon.",
+	"Todas las notas van parpadeando: a ratos se vuelven del mismo color y sin icono de dirección.":
+		"All notes keep blinking: every so often they turn the same color with no direction icon.",
 	"Silencio": "Silence",
 	"La música se corta durante un tramo: sigue tocando con lo que ves.": "The music cuts out for a stretch: keep playing by sight.",
 	"Cuerda Rota": "Broken String",
@@ -507,12 +509,23 @@ const TEXT := {
 	"Cascos Rotos: %s desactivadas": "Broken Headphones: %s disabled",
 	" y ": " and ",
 	"Ensayo: el primer 5% no cuenta": "Rehearsal: the first 5% doesn't count",
-	"• Tienes 1 ranura de mejora: se activa tocando dos veces el círculo morado, una vez por canción.":
-		"• You have 1 upgrade slot: double-tap the purple circle to use it, once per song.",
+	"• Tienes 1 ranura de mejora: se activa tocando el círculo morado, una vez por canción.":
+		"• You have 1 upgrade slot: tap the purple circle to use it, once per song.",
+	"• La precisión empieza en 100 %% y cada nota que falles resta un %s %%.":
+		"• Accuracy starts at 100 %% and every note you miss takes away %s %%.",
+	"• Cuantas más monedas tengas al empezar una canción, más ancha es la ventana de Perfecto: un %s %% más por moneda.":
+		"• The more coins you have when a song starts, the wider the Perfect window: %s %% more per coin.",
+	"Perfecto +%s %% por tus monedas": "Perfect +%s %% from your coins",
+	"Solo la canción del jefe": "Just the boss's song",
+	"Recargar": "Reroll",
+	"Recargar las cajas": "Reroll the boxes",
+	"Cambia las tres cajas por otras nuevas.": "Swaps the three boxes for new ones.",
+	"%d monedas — toca otra vez para recargar": "%d coins — tap again to reroll",
+	"%d monedas — Intro para recargar": "%d coins — Enter to reroll",
+	"Cajas recargadas por %d monedas": "Boxes rerolled for %d coins",
 	"Necesitas: %d %%": "You need: %d %%",
 	"Llevas: %s %%": "You have: %s %%",
-	"Toca otra vez para usar %s": "Tap again to use %s",
-	"Toca 2 veces el círculo — %d uso(s)": "Double-tap the circle — %d use(s)",
+	"Toca el círculo — %d uso(s)": "Tap the circle — %d use(s)",
 	"La Flecha de Cristal aguanta": "The Glass Arrow holds",
 	"¡La Flecha de Cristal de %s se ha roto!": "The Glass Arrow on %s has broken!",
 	"Esa flecha puntúa x3, pero cada fallo en ella cuenta doble. Cada 25 notas que aciertes en ella, puede romperse (25%).":
@@ -531,4 +544,15 @@ const TEXT := {
 	"Durante un tramo, la pista se invierte y la cámara hace zoom al ritmo, las dos cosas a la vez.":
 		"For a stretch, the track is reversed and the camera zooms to the beat, both at the same time.",
 	"Hard Rock": "Hard Rock",
+	# --- Volumen y version ---
+	"VOLUMEN": "VOLUME",
+	"Volumen General": "Master Volume",
+	"Volumen de la Música": "Music Volume",
+	"Volumen de la Música de inicio": "Menu Music Volume",
+	"Todo el juego.": "The whole game.",
+	"Las canciones al jugar, grabar y calibrar.": "The songs when playing, recording and calibrating.",
+	"El tema que suena en los menús.": "The theme that plays in the menus.",
+	"Desliza la barra para cambiarlo.": "Slide the bar to change it.",
+	"Izquierda / derecha para cambiarlo.": "Left / right to change it.",
+	"Versión %s": "Version %s",
 }

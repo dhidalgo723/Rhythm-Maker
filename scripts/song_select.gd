@@ -13,6 +13,7 @@ const EDIT_SCENE := "res://scenes/edit_menu.tscn"
 const ABILITY_COLUMNS := 3
 
 var _list: VBoxContainer
+var _scroll: ScrollContainer
 var _empty: Label
 var _back: Button
 ## Pantalla de la lista, que se oculta mientras se elige como jugar.
@@ -76,7 +77,11 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# Al bajar con el teclado, la lista se desplaza sola hasta la cancion elegida.
 	scroll.follow_focus = true
+	# Barra siempre a la derecha, y arrastre con el dedo.
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	list_box.add_child(scroll)
+	_scroll = scroll
+	TouchScroll.attach(scroll)
 
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -212,15 +217,10 @@ func _fill_bosses() -> void:
 		_pool = RoguePool.load_pool()
 	_empty.visible = false
 	var first: Button = null
-	for combo: String in RogueCatalog.FINAL_COMBOS:
-		var options := _pool.songs_for_combo(combo)
-		if options.is_empty():
-			continue
-		var song: Dictionary = options[0]
+	# Solo los que tienen cancion propia.
+	for combo: String in _pool.own_combos():
+		var song: Dictionary = _pool.songs_for_combo(combo)[0]
 		var entry: SongEntry = song["entry"]
-		# Las de prueba se cortan a lo que dura un Jefe, como en el roguelike.
-		if bool(song["cut"]) and entry.chart.end_ms <= 0:
-			entry.chart.end_ms = int(RogueCatalog.SIZE_SPECS[RogueCatalog.Size.FINAL]["duration_ms"])
 		var names: Array[String] = []
 		for id in RogueCatalog.FINAL_COMBOS[combo]["abilities"]:
 			names.append(RogueCatalog.ability_name(id))
@@ -230,7 +230,7 @@ func _fill_bosses() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text = "  %s   -   %s\n  %s" % [Lang.t("Jefe Final: %s") % RogueCatalog.combo_name(combo),
 			str(song["title"]), " · ".join(names)]
-		b.pressed.connect(_start_boss.bind(combo, entry))
+		b.pressed.connect(_open_boss_choice.bind(combo, entry))
 		_list.add_child(b)
 		if first == null:
 			first = b
@@ -241,9 +241,37 @@ func _fill_bosses() -> void:
 	target.grab_focus.call_deferred()
 
 
-func _start_boss(combo: String, entry: SongEntry) -> void:
+## Un jefe se puede jugar con sus habilidades o solo su cancion.
+func _open_boss_choice(combo: String, entry: SongEntry) -> void:
+	var box := _open_overlay()
+	box.add_child(_title(Lang.t("¿Cómo quieres jugar %s?") % (Lang.t("Jefe Final: %s") % RogueCatalog.combo_name(combo)), 22))
+	var names: Array[String] = []
+	for id in RogueCatalog.FINAL_COMBOS[combo]["abilities"]:
+		names.append(RogueCatalog.ability_name(id))
+	var yes := _big(Lang.t("CON HABILIDADES"))
+	yes.pressed.connect(_start_boss.bind(combo, entry, true))
+	box.add_child(yes)
+	var yes_hint := _title(" · ".join(names), 13)
+	yes_hint.add_theme_color_override("font_color", Color("ff9f43"))
+	box.add_child(yes_hint)
+	var no := _big(Lang.t("SIN HABILIDADES"))
+	no.pressed.connect(_start_boss.bind(combo, entry, false))
+	box.add_child(no)
+	box.add_child(_title(Lang.t("Solo la canción del jefe"), 13))
+	var cancel := Button.new()
+	cancel.text = Lang.t("Cancelar")
+	cancel.custom_minimum_size = Vector2(200, 40)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cancel.pressed.connect(_back_to_list)
+	box.add_child(cancel)
+	yes.grab_focus.call_deferred()
+
+
+func _start_boss(combo: String, entry: SongEntry, with_abilities: bool) -> void:
 	Session.selected_song = entry
-	Session.free_abilities.assign(RogueCatalog.FINAL_COMBOS[combo]["abilities"])
+	Session.free_abilities.clear()
+	if with_abilities:
+		Session.free_abilities.assign(RogueCatalog.FINAL_COMBOS[combo]["abilities"])
 	Session.free_boss = combo
 	get_tree().change_scene_to_file(PLAY_SCENE)
 

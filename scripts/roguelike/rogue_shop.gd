@@ -4,7 +4,8 @@ extends Control
 ##   - Caja izquierda: siempre un consumible.
 ##   - Caja central: 9 de cada 10 veces una mejora de ranura, si no una de flecha.
 ##   - Caja derecha: 7 de cada 10 veces una mejora de flecha, si no una de ranura.
-## Lo comprado deja una X roja en su caja: no se repone.
+## Lo comprado deja una X roja en su caja: no se repone. A la derecha de las
+## cajas, Recargar las cambia todas por otras nuevas (RogueCatalog.REROLL_PRICE).
 
 const ROGUE_SCENE := "res://scenes/rogue_menu.tscn"
 const PLAY_SCENE := "res://scenes/play_scene.tscn"
@@ -18,6 +19,11 @@ const BOX_CENTERS: Array[Vector2] = [Vector2(580, 430), Vector2(730, 430), Vecto
 const BOX_HIT := Vector2(150, 175)
 ## Lado maximo del objeto dentro de la caja, en pixeles de pantalla.
 const ITEM_PX := 112
+## Centro del boton Recargar, en pixeles de la foto (a la derecha de las cajas).
+const REROLL_CENTER := Vector2(1040, 372)
+const REROLL_SIZE := Vector2(150, 78)
+## _touch_armed cuando el primer toque fue en Recargar.
+const REROLL_ARM := 100
 
 const KIND_COLORS := {
 	RogueCatalog.ItemKind.SLOT: Color("4de8ff"),
@@ -40,6 +46,7 @@ class SoldMark extends Control:
 var _run: RogueRun
 var _photo: TextureRect
 var _boxes: Array[Button] = []
+var _reroll_btn: Button
 var _items: Array[TextureRect] = []
 var _marks: Array[SoldMark] = []
 var _money_label: Label
@@ -84,6 +91,7 @@ func _ready() -> void:
 
 	for i in RogueCatalog.SHOP_BOXES.size():
 		_build_box(i)
+	_build_reroll()
 
 	_build_top()
 	_build_bottom()
@@ -119,6 +127,16 @@ func _build_box(i: int) -> void:
 	mark.visible = false
 	b.add_child(mark)
 	_marks.append(mark)
+
+
+func _build_reroll() -> void:
+	_reroll_btn = Button.new()
+	_reroll_btn.text = Lang.t("Recargar") + "
+" + Lang.t("%d monedas") % RogueCatalog.REROLL_PRICE
+	_reroll_btn.add_theme_font_size_override("font_size", 15)
+	_reroll_btn.pressed.connect(_on_reroll)
+	_reroll_btn.focus_entered.connect(_show_reroll)
+	add_child(_reroll_btn)
 
 
 func _build_top() -> void:
@@ -199,6 +217,8 @@ func _layout() -> void:
 		_marks[i].position = Vector2(hit.x * 0.05, hit.y * 0.32)
 		_marks[i].size = Vector2(hit.x * 0.9, hit.y * 0.68)
 		_place_item(i)
+	_reroll_btn.size = REROLL_SIZE
+	_reroll_btn.position = (origin + REROLL_CENTER * scale - REROLL_SIZE * 0.5).round()
 
 
 ## El objeto se apoya en el fondo de la caja, centrado, y sobresale por arriba.
@@ -267,6 +287,18 @@ func _show_offer(i: int) -> void:
 			else Lang.t("%d monedas — Intro para comprar") % price
 
 
+func _show_reroll() -> void:
+	_info_kind.text = Lang.t("Venta de garaje")
+	_info_kind.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
+	_info_name.text = Lang.t("Recargar las cajas")
+	_info_desc.text = Lang.t("Cambia las tres cajas por otras nuevas.")
+	var price := RogueCatalog.REROLL_PRICE
+	if price > _run.money:
+		_info_price.text = Lang.t("%d monedas — no te llega") % price
+	else:
+		_info_price.text = Lang.t("%d monedas — toca otra vez para recargar") % price if Mobile.touch 			else Lang.t("%d monedas — Intro para recargar") % price
+
+
 func _show_summary() -> void:
 	_info_kind.text = Lang.t("Venta de garaje")
 	_info_kind.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
@@ -318,6 +350,24 @@ func _on_box_pressed(i: int) -> void:
 		_open_lane_picker(i)
 		return
 	_finish_buy(i, -1)
+
+
+## Como las cajas, en el movil el primer toque ensena el precio y el segundo
+## recarga.
+func _on_reroll() -> void:
+	if Mobile.touch and _touch_armed != REROLL_ARM:
+		_touch_armed = REROLL_ARM
+		_show_reroll()
+		return
+	var err := _run.reroll()
+	if err != "":
+		_status.text = err
+		return
+	_touch_armed = -1
+	_status.text = Lang.t("Cajas recargadas por %d monedas") % RogueCatalog.REROLL_PRICE
+	_refresh()
+	if get_viewport().gui_get_focus_owner() == _reroll_btn:
+		_show_reroll()
 
 
 func _finish_buy(index: int, lane: int) -> void:
@@ -425,6 +475,7 @@ func _close_lane_picker() -> void:
 func _set_shop_visible(value: bool) -> void:
 	for b in _boxes:
 		b.visible = value
+	_reroll_btn.visible = value
 	_bottom.visible = value
 
 

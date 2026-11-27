@@ -3,14 +3,14 @@ extends Control
 
 ## Informacion del roguelike durante la cancion. A la derecha de los carriles:
 ## jefe, ranura, efectos y avisos. Arriba a la izquierda, la precision que hace
-## falta para pasar (amarillo) y la que llevas asegurada (roja hasta que la
-## supera, luego verde). Abajo a la derecha, el circulo de la mejora.
+## falta para pasar (amarillo) y la que llevas: empieza en 100 y baja con cada
+## fallo (verde mientras llega, roja si cae por debajo). Abajo a la derecha, el
+## circulo de la mejora: se usa con un toque.
 
 const COLUMN_W := 262.0
 const NOTICE_S := 2.4
-## Diametro del circulo de la mejora y tiempo para el segundo toque.
+## Diametro del circulo de la mejora.
 const CIRCLE_PX := 116.0
-const ARM_S := 2.0
 const NEED_COLOR := Color("ffd23f")
 const BELOW_COLOR := Color("f9393f")
 const ABOVE_COLOR := Color("2ee6a8")
@@ -40,7 +40,6 @@ var _need_label: Label
 var _have_label: Label
 ## Circulo de la mejora (abajo a la derecha).
 var upgrade_circle: UpgradeCircle
-var _armed_left := 0.0
 var _slot_label: Label
 var _slot_hint: Label
 var _effects_label: Label
@@ -80,6 +79,9 @@ func _build() -> void:
 	col.add_child(_boss_label)
 	col.add_child(_label(Lang.t("Canción %d de %d") % [prepared.boss.index + 1, RogueCatalog.SEQUENCE.size()],
 		13, GuiTheme.TEXT_DIM))
+	if prepared.coin_window_bonus > 0.0:
+		col.add_child(_label(Lang.t("Perfecto +%s %% por tus monedas") % Lang.decimal(prepared.coin_window_bonus * 100.0),
+			13, Color("4de8ff")))
 
 	# Arriba a la izquierda: lo que hace falta y lo que llevas.
 	var target := VBoxContainer.new()
@@ -150,13 +152,18 @@ static func _spacer(h: int) -> Control:
 	return c
 
 
+## La que se ensena en "Llevas": la que aun se puede alcanzar (baja desde 100).
+func current_accuracy() -> float:
+	return pm.remaining_accuracy()
+
+
 func show_notice(text: String) -> void:
 	_notice_label.text = text
 	_notice_label.modulate.a = 1.0
 	_notice_left = NOTICE_S
 
 
-## Toque en el circulo de la mejora: el primero la arma, el segundo la usa.
+## Toque en el circulo de la mejora: la usa.
 func tap_upgrade() -> void:
 	var run := runtime.run
 	if run.slot_id == "":
@@ -165,18 +172,8 @@ func tap_upgrade() -> void:
 	if RogueRuntime._is_passive(run.slot_id):
 		show_notice(Lang.t("%s se activa solo") % runtime.slot_name())
 		return
-	if _armed_left <= 0.0:
-		_set_armed(ARM_S)
-		show_notice(Lang.t("Toca otra vez para usar %s") % runtime.slot_name())
-		return
-	_set_armed(0.0)
 	TouchControls.send_action(RogueRuntime.ACTION, true)
 	TouchControls.send_action(RogueRuntime.ACTION, false)
-
-
-func _set_armed(seconds: float) -> void:
-	_armed_left = seconds
-	upgrade_circle.armed = seconds > 0.0
 
 
 func _refresh_slot() -> void:
@@ -188,8 +185,6 @@ func _refresh_slot() -> void:
 	upgrade_circle.icon = RogueArt.item_texture(RogueCatalog.ItemKind.SLOT, id, icon_px) if id != "" else null
 	upgrade_circle.uses = runtime.uses_left
 	upgrade_circle.dim = id != "" and (RogueRuntime._is_passive(id) or runtime.uses_left <= 0)
-	if id == "" or runtime.uses_left <= 0:
-		_set_armed(0.0)
 	if run.slot_id == "":
 		_slot_label.text = Lang.t("Ranura: vacía")
 		_slot_hint.text = ""
@@ -204,22 +199,18 @@ func _refresh_slot() -> void:
 ## Como se activa la ranura y cuantos usos quedan.
 func _use_hint() -> String:
 	if Mobile.touch:
-		return Lang.t("Toca 2 veces el círculo — %d uso(s)") % runtime.uses_left
+		return Lang.t("Toca el círculo — %d uso(s)") % runtime.uses_left
 	return Lang.t("Intro o Shift izq. — %d uso(s)") % runtime.uses_left
 
 
 func _process(delta: float) -> void:
 	if pm == null:
 		return
-	# Precision asegurada contra la minima: en rojo mientras no llega.
-	var have := pm.secured_accuracy() if pm.is_active() or pm.judged() > 0 else 0.0
+	# Precision contra la minima: en rojo mientras no llega.
+	var have := current_accuracy()
 	_have_label.text = Lang.t("Llevas: %s %%") % Lang.decimal(have)
 	_have_label.add_theme_color_override("font_color",
 		ABOVE_COLOR if have >= prepared.min_accuracy else BELOW_COLOR)
-	if _armed_left > 0.0:
-		_armed_left -= delta
-		if _armed_left <= 0.0:
-			_set_armed(0.0)
 
 	var t := pm.get_time_ms()
 	var lines: Array[String] = []

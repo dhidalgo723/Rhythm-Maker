@@ -11,9 +11,9 @@ extends Control
 ## invertida, notas camufladas, fantasma...) se leen de las reglas del
 ## PlaybackManager: este nodo solo dibuja, nunca decide.
 
-## Factor de escala del pixel art: celdas de 16 px -> 123 px (un 10% mas que
-## los 112 px originales, para que se vean y se toquen mejor en el movil).
-const SCALE := 7.7
+## Factor de escala del pixel art: celdas de 16 px -> 135 px (dos veces un 10%
+## mas que los 112 px originales, para que se vean y se toquen mejor en el movil).
+const SCALE := 8.47
 const CELL_PX := KeyIcons.CELL * SCALE
 const LANE_W := float(CELL_PX)
 const LANE_GAP := 10.0
@@ -40,6 +40,12 @@ const DECOY_TINT := Color(1.0, 0.28, 0.28)
 const WAVE_AMP := 46.0
 const WAVE_LENGTH := 260.0
 const WAVE_SPEED := 2.4
+## Notas Camufladas: cada cuanto parpadean (ms) y que parte del ciclo se ven
+## con su color y su flecha; el resto, todas iguales y sin flecha.
+const CAMO_BLINK_MS := 500.0
+const CAMO_VISIBLE_PORTION := 0.4
+## Cola de las notas largas mientras estan camufladas.
+const CAMO_TAIL := Color(0.62, 0.64, 0.74)
 ## Zoom de Camara: cuanto se acerca en cada beat.
 const ZOOM_AMP := 0.07
 ## Rapidez con que se suavizan los cambios (velocidad, posicion de carriles).
@@ -234,17 +240,18 @@ func _draw_note(pn: PlayNote, progress: float, rec_y: float, travel_px: float,
 
 	var color := DECOY_TINT if pn.note.decoy else _tint(lane)
 	color.a = alpha
+	var camo := rules.camouflage and not pn.note.decoy and camouflaged_at(t)
 
 	if pn.note.is_hold():
 		var end_progress := (float(pn.note.end_ms()) - t) / travel
 		var end_y := rec_y + clampf(end_progress, 0.0, 1.0) * travel_px
 		var x := _wave_x(column, y, t)
 		var top := minf(y, end_y)
-		var tail := Color(Lanes.COLORS[lane], 0.55 * alpha)
+		var tail := Color(CAMO_TAIL if camo else Lanes.COLORS[lane], 0.55 * alpha)
 		draw_rect(Rect2(x - HOLD_TAIL_W * 0.5, top, HOLD_TAIL_W, absf(end_y - y)), tail)
 
 	var center := Vector2(_wave_x(column, y, t), y)
-	if rules.camouflage and not pn.note.decoy:
+	if camo:
 		_draw_plain_key(center, alpha)
 		return
 	# Doble golpe: contorno blanco hasta el primer golpe.
@@ -302,6 +309,12 @@ func _draw_key(center: Vector2, lane: int, variant: KeyIcons.Variant, light: boo
 		var pts := _arrow_points(center, FALLBACK_SIZE, lane)
 		draw_colored_polygon(pts, c)
 		draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0, 0, 0, c.a * 0.55), 2.0)
+
+
+## Notas Camufladas: en este momento de la cancion, todas grises y sin flecha
+## (si no, se ven normales). Todas parpadean a la vez.
+static func camouflaged_at(t_ms: float) -> bool:
+	return fposmod(t_ms, CAMO_BLINK_MS) / CAMO_BLINK_MS >= CAMO_VISIBLE_PORTION
 
 
 ## Notas Camufladas: todas iguales, gris y sin flecha. Se dibuja con bloques

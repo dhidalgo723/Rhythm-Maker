@@ -39,7 +39,11 @@ static func build(run: RogueRun) -> RoguePrepared:
 
 	p.rules = PlayRules.new()
 	p.rules.travel_time_ms = RogueCatalog.travel_ms(boss.size)
+	p.rules.miss_penalty_pct = RogueCatalog.MISS_PENALTY_PCT
 	p.min_accuracy = RogueCatalog.min_accuracy_with(boss.size, run.pending)
+	# Las monedas que llevas ensanchan la ventana de Perfecto.
+	p.coin_window_bonus = run.money * RogueCatalog.PERFECT_PER_COIN
+	p.rules.perfect_window_mult = 1.0 + p.coin_window_bonus
 	prepare_chart(p)
 
 	_apply_consumables(run, p)
@@ -235,7 +239,7 @@ static func apply_abilities(active: Array[String], p: RoguePrepared, r: RandomNu
 				rules.boss_shield_perfects = int(data["perfects"])
 				rules.boss_shield_regen_ms = float(data["regen_s"]) * 1000.0
 			"ventana_estrecha":
-				rules.perfect_window_mult = float(data["perfect_mult"])
+				rules.perfect_window_mult *= float(data["perfect_mult"])
 			"saqueador":
 				rules.steal_after_misses = int(data["misses"])
 			"carril_minado":

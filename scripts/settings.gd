@@ -38,6 +38,12 @@ var difficulty := "normal"
 ## canciones que saben su tempo: las del roguelike y los jefes).
 var snap_to_tempo := true
 
+## Volumenes, de 0 a 1: el general (todo el juego), el de la musica de las
+## canciones (al jugar, grabar y calibrar) y el del tema de los menus.
+var master_volume := 1.0
+var music_volume := 1.0
+var menu_volume := 1.0
+
 ## Idioma de la interfaz ("es" / "en", ver Lang). Vacio hasta leer la config:
 ## sin config se elige segun el idioma del sistema.
 var language := ""
@@ -96,6 +102,24 @@ func _ready() -> void:
 		language = Lang.system_default()
 	Lang.apply(_cmdline_language())
 	apply_bindings()
+	apply_volumes()
+
+
+## Aplica los volumenes: el general al bus Master, el de la musica al bus de
+## las canciones y el de los menus al tema (Music).
+func apply_volumes() -> void:
+	AudioServer.set_bus_volume_db(0, volume_db(master_volume))
+	var music_bus := AudioServer.get_bus_index(SongClock.ensure_music_bus())
+	AudioServer.set_bus_volume_db(music_bus, volume_db(music_volume))
+	var music := get_node_or_null("/root/Music")
+	if music != null and music.has_method("apply_volume"):
+		music.apply_volume()
+
+
+## 0..1 a decibelios; 0 es silencio total (-80 dB, sin silenciar el bus: el
+## Silencio de los jefes usa el mute del bus de musica).
+static func volume_db(linear: float) -> float:
+	return -80.0 if linear <= 0.001 else linear_to_db(linear)
 
 
 ## "godot ... -- --lang=en" arranca en ese idioma sin guardarlo (para probar
@@ -135,6 +159,9 @@ func load_settings() -> void:
 	if not difficulty in DIFFICULTIES:
 		difficulty = "normal"
 	snap_to_tempo = bool(cfg.get_value("gameplay", "snap_to_tempo", snap_to_tempo))
+	master_volume = clampf(float(cfg.get_value("audio", "master_volume", master_volume)), 0.0, 1.0)
+	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
+	menu_volume = clampf(float(cfg.get_value("audio", "menu_volume", menu_volume)), 0.0, 1.0)
 	last_audio_dir = str(cfg.get_value("paths", "last_audio_dir", last_audio_dir))
 	language = str(cfg.get_value("general", "language", language))
 	if language == "" and version < 3:
@@ -179,6 +206,9 @@ func save_settings() -> void:
 	cfg.set_value("gameplay", "travel_time_ms", travel_time_ms)
 	cfg.set_value("gameplay", "difficulty", difficulty)
 	cfg.set_value("gameplay", "snap_to_tempo", snap_to_tempo)
+	cfg.set_value("audio", "master_volume", master_volume)
+	cfg.set_value("audio", "music_volume", music_volume)
+	cfg.set_value("audio", "menu_volume", menu_volume)
 	cfg.set_value("paths", "last_audio_dir", last_audio_dir)
 	cfg.set_value("general", "language", language)
 	cfg.set_value("input", "key_bindings", key_bindings)

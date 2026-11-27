@@ -75,7 +75,10 @@ func _generate_bosses() -> void:
 	bosses.clear()
 	var used_abilities := {}
 	var used_songs := {}
-	var combos := RogueCatalog.FINAL_COMBOS.keys()
+	# Solo jefes con cancion propia (los demas sonarian con la de prueba).
+	var combos: Array = pool.own_combos() if pool != null else []
+	if combos.is_empty():
+		combos = RogueCatalog.FINAL_COMBOS.keys()
 	for i in RogueCatalog.SEQUENCE.size():
 		var boss := RogueBoss.new()
 		boss.index = i
@@ -303,6 +306,16 @@ func buy(offer_index: int, lane: int = -1) -> String:
 				_use_setlist()
 			else:
 				pending.append(id)
+	return ""
+
+
+## Recargar la tienda: cambia las tres cajas por otras nuevas, por
+## RogueCatalog.REROLL_PRICE monedas. Devuelve "" si fue bien o el motivo.
+func reroll() -> String:
+	if money < RogueCatalog.REROLL_PRICE:
+		return Lang.t("No tienes dinero suficiente")
+	money -= RogueCatalog.REROLL_PRICE
+	roll_offers()
 	return ""
 
 

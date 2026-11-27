@@ -204,8 +204,11 @@ func judged() -> int:
 
 
 ## Precision en %: cada nivel pesa segun Judgement.ACCURACY. Un fallo doble
-## (Flecha de Cristal) cuenta como dos notas falladas.
+## (Flecha de Cristal) cuenta como dos notas falladas. Con
+## rules.miss_penalty_pct (roguelike) es 100 menos lo que restan los fallos.
 func accuracy() -> float:
+	if rules != null and rules.miss_penalty_pct > 0.0:
+		return remaining_accuracy()
 	var total := judged() + _extra_miss_weight
 	if total == 0:
 		return 0.0
@@ -224,6 +227,20 @@ func secured_accuracy() -> float:
 		weighted += counts[kind] * float(Judgement.ACCURACY[kind]) if not counts.is_empty() else 0.0
 	var total := maxi(_real_notes - _skipped_real_notes(), judged()) + _extra_miss_weight
 	return weighted / total * 100.0 if total > 0 else 0.0
+
+
+## Precision que aun se puede alcanzar en %: empieza en 100 y cada nota fallada
+## (o acertada a medias) quita su parte: rules.miss_penalty_pct si lo hay (el
+## roguelike) o, si no, segun las notas de la cancion. Al acabar la cancion es
+## igual que accuracy().
+func remaining_accuracy() -> float:
+	var lost := float(_extra_miss_weight)
+	for kind in Judgement.ORDER:
+		lost += counts[kind] * (1.0 - float(Judgement.ACCURACY[kind])) if not counts.is_empty() else 0.0
+	if rules != null and rules.miss_penalty_pct > 0.0:
+		return clampf(100.0 - lost * rules.miss_penalty_pct, 0.0, 100.0)
+	var total := maxi(_real_notes - _skipped_real_notes(), judged()) + _extra_miss_weight
+	return (total - lost) / total * 100.0 if total > 0 else 100.0
 
 
 ## Notas reales que ya no se juzgaran (saltadas por una mejora).
@@ -575,7 +592,11 @@ func _hit(pn: PlayNote, kind: int, delta: float, t_ms: float) -> void:
 	var lane := pn.lane
 	counts[kind] += 1
 
-	var points := int(round(Judgement.score_for(kind, combo) * rules.lane_score_mult[lane]))
+	# Los multiplicadores de flecha solo agrandan lo que suma; lo que resta
+	# (Vaya...) resta siempre lo mismo, como una Errada.
+	var points := Judgement.score_for(kind, combo)
+	if points > 0:
+		points = int(round(points * rules.lane_score_mult[lane]))
 	if _boss_shield_up:
 		points = 0
 		_boss_shield_streak = _boss_shield_streak + 1 if kind == Judgement.Kind.PERFECT else 0
@@ -583,10 +604,12 @@ func _hit(pn: PlayNote, kind: int, delta: float, t_ms: float) -> void:
 			_boss_shield_up = false
 			_boss_shield_down_at = t_ms
 			message.emit(Lang.t("¡Escudo del jefe roto!"))
-	score += points
-	pn.score_delta = points
+	var before := score
+	score = maxi(0, score + points)
+	pn.score_delta = score - before
 
-	combo += 1
+	# Normal y Vaya... cortan el combo.
+	combo = combo + 1 if Judgement.keeps_combo(kind) else 0
 	max_combo = maxi(max_combo, combo)
 	_consecutive_misses = 0
 	if kind == Judgement.Kind.PERFECT and lane in rules.coin_lanes:

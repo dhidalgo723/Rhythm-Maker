@@ -11,8 +11,9 @@ extends RefCounted
 ##   ]}
 ## "size" es small / medium / big / boss (la cancion 10). Una de "boss" puede
 ## llevar "combo" (techno, rap... ver RogueCatalog.FINAL_COMBOS): es la cancion
-## del Jefe cuando sale esa combinacion. Las combinaciones sin cancion propia
-## usan una de "boss" sin combo. Las canciones se tocan enteras, hasta su ultima
+## del Jefe cuando sale esa combinacion. Las combinaciones sin cancion propia no
+## salen (ni en el roguelike ni en Juego Libre > Jefes); solo si ninguna tiene
+## cancion se usa una de "boss" sin combo. Las canciones se tocan enteras, hasta su ultima
 ## nota; con "cut_to_size": true se cortan a la duracion de su tamano (las de
 ## prueba). El audio se busca por el song_path del chart, relativo a la carpeta
 ## del chart.
@@ -102,6 +103,34 @@ func songs_for_combo(combo: String) -> Array[Dictionary]:
 	if not own.is_empty():
 		return own
 	return generic if not generic.is_empty() else songs_of_size("boss")
+
+
+## Jefes finales que tienen cancion propia, en el orden de FINAL_COMBOS.
+func own_combos() -> Array[String]:
+	var out: Array[String] = []
+	for combo: String in RogueCatalog.FINAL_COMBOS:
+		for s in songs_of_size("boss"):
+			if s["combo"] == combo:
+				out.append(combo)
+				break
+	return out
+
+
+## Igual que own_combos() pero leyendo solo pool.json, sin cargar charts ni
+## audio (para textos de informacion).
+static func own_combos_quick(path: String = PATH) -> Array[String]:
+	var found := {}
+	if FileAccess.file_exists(path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(parsed) == TYPE_DICTIONARY:
+			for raw in (parsed as Dictionary).get("songs", []):
+				if typeof(raw) == TYPE_DICTIONARY and str(raw.get("size", "")) == "boss":
+					found[str(raw.get("combo", ""))] = true
+	var out: Array[String] = []
+	for combo: String in RogueCatalog.FINAL_COMBOS:
+		if found.has(combo):
+			out.append(combo)
+	return out
 
 
 ## Lo que falta para poder jugar una partida completa.

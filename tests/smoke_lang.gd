@@ -126,7 +126,7 @@ func _test_settings_in_english() -> void:
 	var scene: Control = load("res://scenes/settings_scene.tscn").instantiate()
 	add_child(scene)
 	await get_tree().process_frame
-	_check(scene._tab_buttons.size() == 4, "cuatro apartados")
+	_check(scene._tab_buttons.size() == 5, "cinco apartados")
 	var seen := {}
 	for tab in scene.TAB_TITLES:
 		scene._on_tab_pressed(tab)

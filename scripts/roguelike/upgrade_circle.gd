@@ -2,12 +2,11 @@ class_name UpgradeCircle
 extends Control
 
 ## Circulo morado con el icono de la mejora de la ranura (vacio si no hay).
-## En el movil se toca dos veces para usarla: el primer toque la "arma" (aro
-## amarillo) y el segundo, si llega a tiempo, la activa.
+## En el movil se toca una vez para usarla.
 
 const FILL := Color(0.42, 0.18, 0.69, 0.88)
 const BORDER := Color("b48cff")
-const ARMED := Color("ffd23f")
+const USES_COLOR := Color("ffd23f")
 ## Fraccion del diametro que ocupa el icono.
 const ICON_PORTION := 0.62
 
@@ -25,10 +24,6 @@ var dim := false:
 	set(value):
 		dim = value
 		_icon_rect.modulate = Color(1, 1, 1, 0.35) if value else Color.WHITE
-		queue_redraw()
-var armed := false:
-	set(value):
-		armed = value
 		queue_redraw()
 
 var _icon_rect: TextureRect
@@ -50,7 +45,7 @@ func _init() -> void:
 	add_child(_icon_rect)
 	_uses_label = Label.new()
 	_uses_label.add_theme_font_size_override("font_size", 16)
-	_uses_label.add_theme_color_override("font_color", ARMED)
+	_uses_label.add_theme_color_override("font_color", USES_COLOR)
 	_uses_label.add_theme_constant_override("outline_size", 5)
 	_uses_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_uses_label.anchor_left = 0.68
@@ -70,4 +65,4 @@ func _draw() -> void:
 	if dim:
 		fill.a *= 0.5
 	draw_circle(c, r, fill)
-	draw_arc(c, r, 0.0, TAU, 64, ARMED if armed else BORDER, 6.0 if armed else 4.0, true)
+	draw_arc(c, r, 0.0, TAU, 64, BORDER, 4.0, true)

@@ -38,10 +38,18 @@ const SIZE_SPECS := {
 }
 
 ## Precision (%) con la que hay que acabar una cancion para pasarla. Es lo
-## unico con lo que se pierde. El Jefe final pide mas. Los consumibles la suben
-## o la bajan.
-const MIN_ACCURACY := 70.0
-const FINAL_MIN_ACCURACY := 85.0
+## unico con lo que se pierde. Cuanto mas grande el jefe, mas pide. Los
+## consumibles la suben o la bajan.
+const SIZE_MIN_ACCURACY := {Size.SMALL: 60.0, Size.MEDIUM: 65.0, Size.BIG: 70.0, Size.FINAL: 80.0}
+const MIN_ACCURACY := 70.0   # por defecto (Grande)
+const FINAL_MIN_ACCURACY := 80.0
+## Lo que cuesta recargar las cajas de la tienda.
+const REROLL_PRICE := 2
+## Cuanto resta cada nota fallada a la precision (empieza en 100).
+const MISS_PENALTY_PCT := 0.2
+## Cada moneda que tienes al empezar una cancion ensancha la ventana de
+## Perfecto un 0,2 %.
+const PERFECT_PER_COIN := 0.002
 
 ## Velocidad de caida: cuanto tarda una nota en cruzar la pantalla. En el
 ## roguelike la marca el jefe, no la preferencia del jugador. Todos van a
@@ -62,7 +70,7 @@ static func duration_text(ms: int) -> String:
 
 ## Precision minima de una cancion de ese tamano con estos consumibles pendientes.
 static func min_accuracy_with(size: Size, pending: Array[String]) -> float:
-	var out := FINAL_MIN_ACCURACY if size == Size.FINAL else MIN_ACCURACY
+	var out: float = SIZE_MIN_ACCURACY[size]
 	for id in pending:
 		out += float(CONSUMABLE.get(id, {}).get("accuracy", 0.0))
 	return clampf(out, 0.0, 100.0)
@@ -102,15 +110,18 @@ static func combo_name(id: String) -> String:
 ## Reglas del modo, una por linea (portada del roguelike y Ajustes > Informacion).
 static func rules_lines() -> Array[String]:
 	return [
-		Lang.t("5 canciones seguidas: Pequeña, Mediana, Mediana, Grande y el Jefe."),
+		Lang.t("6 canciones seguidas: Pequeña, Mediana, Mediana, Grande, Grande y el Jefe."),
 		"",
 		Lang.t("• Cada canción se toca entera, y las notas aparecen %s s antes de llegar.") % Lang.decimal(
 			SPEED_TRAVEL_MS["rapida"] / 1000.0),
-		Lang.t("• Para pasar una canción hay que acabarla con al menos un %d %% de precisión (un %d %% en el Jefe).") % [
-			int(MIN_ACCURACY), int(FINAL_MIN_ACCURACY)],
+		Lang.t("• Para pasar una canción hay que acabarla con al menos esta precisión: Pequeña %d %%, Mediana %d %%, Grande %d %% y el Jefe %d %%.") % [
+			int(SIZE_MIN_ACCURACY[Size.SMALL]), int(SIZE_MIN_ACCURACY[Size.MEDIUM]),
+			int(SIZE_MIN_ACCURACY[Size.BIG]), int(SIZE_MIN_ACCURACY[Size.FINAL])],
+		Lang.t("• La precisión empieza en 100 %% y cada nota que falles resta un %s %%.") % Lang.decimal(MISS_PENALTY_PCT),
+		Lang.t("• Cuantas más monedas tengas al empezar una canción, más ancha es la ventana de Perfecto: un %s %% más por moneda.") % Lang.decimal(PERFECT_PER_COIN * 100.0),
 		Lang.t("• Si acabas por debajo, la partida vuelve a empezar desde cero."),
 		Lang.t("• Al pasar una canción ganas dinero según cuánto superaste esa precisión, y entras a la venta de garaje."),
-		Lang.t("• Tienes 1 ranura de mejora: se activa tocando dos veces el círculo morado, una vez por canción.") if Mobile.touch
+		Lang.t("• Tienes 1 ranura de mejora: se activa tocando el círculo morado, una vez por canción.") if Mobile.touch
 			else Lang.t("• Tienes 1 ranura de mejora: se activa con Intro o Shift izquierdo, una vez por canción."),
 		Lang.t("• Las habilidades de los jefes pequeños y medianos se ven desde el principio; las de los grandes y el Jefe, al empezar la canción."),
 	]
@@ -119,8 +130,9 @@ static func rules_lines() -> Array[String]:
 static func travel_ms(size: Size) -> int:
 	return SPEED_TRAVEL_MS[SIZE_SPECS[size]["speed"]]
 
-## Las 5 canciones de una partida: Pequeno, Mediano, Mediano, Grande y el Jefe.
-const SEQUENCE: Array[Size] = [Size.SMALL, Size.MEDIUM, Size.MEDIUM, Size.BIG, Size.FINAL]
+## Las 6 canciones de una partida: Pequeno, Mediano, Mediano, Grande, Grande y
+## el Jefe.
+const SEQUENCE: Array[Size] = [Size.SMALL, Size.MEDIUM, Size.MEDIUM, Size.BIG, Size.BIG, Size.FINAL]
 
 ## Dinero al pasar una cancion: base + bono segun cuanto se supero la precision
 ## minima (todo el bono con un 100%).
@@ -243,7 +255,7 @@ const ABILITY := {
 	"pista_invertida": {"name": "Pista Invertida", "size": Size.MEDIUM,
 		"desc": "Las notas suben desde abajo durante un tramo de la canción."},
 	"camufladas": {"name": "Notas Camufladas", "size": Size.MEDIUM,
-		"desc": "Todas las notas se vuelven del mismo color y sin icono de dirección."},
+		"desc": "Todas las notas van parpadeando: a ratos se vuelven del mismo color y sin icono de dirección."},
 	"silencio": {"name": "Silencio", "size": Size.MEDIUM, "span": 0.15,
 		"desc": "La música se corta durante un tramo: sigue tocando con lo que ves."},
 	"cuerda_rota": {"name": "Cuerda Rota", "size": Size.MEDIUM,

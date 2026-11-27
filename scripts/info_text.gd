@@ -67,7 +67,8 @@ static func _scoring() -> String:
 		Judgement.COLORS[Judgement.Kind.MISS].to_html(false), Judgement.label(Judgement.Kind.MISS),
 		Lang.t("%d puntos") % Judgement.SCORES[Judgement.Kind.MISS]])
 	lines.append("")
-	lines.append(Lang.t("• Cada acierto suma hasta %d puntos extra según el combo.") % Judgement.COMBO_BONUS_CAP)
+	lines.append(Lang.t("• Perfecto y Bueno suman hasta %d puntos extra según el combo.") % Judgement.COMBO_BONUS_CAP)
+	lines.append(Lang.t("• Normal y Vaya... cortan el combo."))
 	lines.append(Lang.t("• Debajo del juicio se avisa si tocaste pronto o tarde."))
 	lines.append(Lang.t("• En Juego Libre no hay límite de fallos: solo se cuentan."))
 	lines.append(Lang.t("• Las notas largas hay que mantenerlas pulsadas hasta el final."))
@@ -88,7 +89,11 @@ static func _final_combos() -> String:
 		"[color=#%s]%s[/color]" % [GuiTheme.TEXT_DIM.to_html(false),
 			Lang.t("El último jefe trae una de estas combinaciones de habilidades.")],
 	]
-	for id in RogueCatalog.FINAL_COMBOS:
+	# Solo los jefes que tienen cancion propia (los que salen en las partidas).
+	var combos: Array = RoguePool.own_combos_quick()
+	if combos.is_empty():
+		combos = RogueCatalog.FINAL_COMBOS.keys()
+	for id in combos:
 		var names: Array[String] = []
 		for ability in RogueCatalog.FINAL_COMBOS[id]["abilities"]:
 			names.append(RogueCatalog.ability_name(ability))

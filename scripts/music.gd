@@ -30,8 +30,16 @@ func _ready() -> void:
 		(stream as AudioStreamMP3).loop = true
 	_player = AudioStreamPlayer.new()
 	_player.stream = stream
-	_player.volume_db = VOLUME_DB
 	add_child(_player)
+	apply_volume()
+
+
+## Volumen del tema segun Ajustes > Volumen (el general va aparte, en Master).
+func apply_volume() -> void:
+	if _player == null:
+		return
+	var silent := Settings.menu_volume <= 0.001
+	_player.volume_db = -80.0 if silent else VOLUME_DB + Settings.volume_db(Settings.menu_volume)
 
 
 ## Mira si ha cambiado la escena; solo entonces decide si suena o se pausa.

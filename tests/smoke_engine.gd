@@ -146,14 +146,14 @@ func _test_windows() -> void:
 	var rules := PlayRules.new()
 	rules.lane_window_mult[0] = 1.5      # Flecha Iman en el carril 0
 	var pm := _pm(_chart([[0, 0], [0, 1]]), rules)
-	_check(pm.judge_press(0, B + 60) == K.PERFECT, "Iman: 60 ms es perfecto con la ventana x1.5 (67 ms)")
-	_check(pm.judge_press(1, B + 60) == K.GOOD, "sin Iman, 60 ms es bueno")
+	_check(pm.judge_press(0, B + 75) == K.PERFECT, "Iman: 75 ms es perfecto con la ventana x1.5 (90 ms)")
+	_check(pm.judge_press(1, B + 75) == K.GOOD, "sin Iman, 75 ms es bueno")
 	_done(pm)
 
 	rules = PlayRules.new()
 	rules.perfect_window_mult = 0.5
 	pm = _pm(_chart([[0, 0]]), rules)
-	_check(pm.judge_press(0, B + 30) == K.GOOD, "Ventana Estrecha: 30 ms ya no es perfecto")
+	_check(pm.judge_press(0, B + 40) == K.GOOD, "Ventana Estrecha: 40 ms ya no es perfecto")
 	_done(pm)
 
 	pm = _pm(_chart([[0, 0], [1000, 0]]))
@@ -210,7 +210,55 @@ func _test_slide_and_secured() -> void:
 	_check(is_equal_approx(pm.secured_accuracy(), pm.accuracy()),
 		"al acabar, asegurada = precision (%.1f / %.1f)" % [pm.secured_accuracy(), pm.accuracy()])
 	_done(pm)
-	print("[movil] deslizar y precision asegurada")
+
+	# Jefe final: empieza en 100 y cada fallo quita 100 / notas.
+	pm = _pm(_chart([[0, 0], [1000, 1], [2000, 2], [3000, 3]]), PlayRules.new())
+	_check(is_equal_approx(pm.remaining_accuracy(), 100.0), "jefe: empieza en 100 (%.1f)" % pm.remaining_accuracy())
+	pm.judge_press(0, B)
+	_check(is_equal_approx(pm.remaining_accuracy(), 100.0), "jefe: acertar no baja (%.1f)" % pm.remaining_accuracy())
+	_check(pm.judge_press(4, B + 500) == K.MISS, "jefe: tocar un carril vacio es fallo")
+	_check(is_equal_approx(pm.remaining_accuracy(), 75.0), "jefe: un fallo de 4 notas quita 25 (%.1f)" % pm.remaining_accuracy())
+	pm.judge_press(1, B + 1000)
+	pm.judge_press(2, B + 2000)
+	pm.judge_press(3, B + 3000)
+	_check(is_equal_approx(pm.remaining_accuracy(), pm.accuracy()),
+		"jefe: al acabar = precision (%.1f / %.1f)" % [pm.remaining_accuracy(), pm.accuracy()])
+	_check(pm.remaining_accuracy() < 100.0, "jefe: tras fallar baja de 100 (%.1f)" % pm.remaining_accuracy())
+	_done(pm)
+
+	# Roguelike: cada fallo resta un 0,2 % fijo.
+	var rr := PlayRules.new()
+	rr.miss_penalty_pct = 0.2
+	pm = _pm(_chart([[0, 0], [1000, 1]]), rr)
+	_check(is_equal_approx(pm.accuracy(), 100.0), "0,2: empieza en 100 (%.2f)" % pm.accuracy())
+	pm.judge_press(4, B + 500)
+	pm.judge_press(4, B + 600)
+	_check(is_equal_approx(pm.accuracy(), 99.6), "0,2: dos fallos = 99,6 (%.2f)" % pm.accuracy())
+	_check(is_equal_approx(pm.remaining_accuracy(), pm.accuracy()), "0,2: Llevas = precision final")
+	_done(pm)
+	print("[movil] deslizar y precision asegurada; la del jefe baja desde 100; fallos al 0,2 %")
+
+	# Puntos: Perfecto 300 y Bueno 250 + combo; Normal 50 y Vaya -20 cortan el
+	# combo; Errada -150. Los multiplicadores de flecha no agrandan lo que resta.
+	_check(Judgement.SCORES == {K.PERFECT: 300, K.GOOD: 250, K.NORMAL: 50, K.BAD: -20, K.MISS: -150},
+		"tabla de puntos")
+	var sr := PlayRules.new()
+	sr.lane_score_mult[3] = 5.0
+	pm = _pm(_chart([[0, 0], [1000, 0], [2000, 0], [3000, 0], [4000, 0], [5000, 3]]), sr)
+	pm.judge_press(0, B)                   # Perfecto, combo 0 -> 1
+	_check(pm.score == 300 and pm.combo == 1, "Perfecto: 300 (%d)" % pm.score)
+	pm.judge_press(0, B + 1000 + 70)       # Bueno + 1 de combo
+	_check(pm.score == 300 + 251 and pm.combo == 2, "Bueno: 250 + combo (%d)" % pm.score)
+	pm.judge_press(0, B + 2000 + 100)      # Normal: 50, sin bonus, corta el combo
+	_check(pm.score == 601 and pm.combo == 0, "Normal: 50 y combo a 0 (%d, combo %d)" % [pm.score, pm.combo])
+	pm.judge_press(0, B + 3000 + 150)      # Vaya: -20, combo a 0
+	_check(pm.score == 581 and pm.combo == 0, "Vaya: -20 (%d)" % pm.score)
+	pm.judge_press(0, B + 4000 + 400)      # carril sin nota cerca: Errada
+	_check(pm.score == 431, "Errada: -150 (%d)" % pm.score)
+	pm.judge_press(3, B + 5000 + 150)      # Vaya en flecha x5: sigue siendo -20
+	_check(pm.score == 411, "Vaya con flecha x5 resta 20, no 100 (%d)" % pm.score)
+	_done(pm)
+	print("[puntos] 300 / 250 / 50 / -20 / -150 y combo")
 
 
 ## La precision decide el roguelike: un fallo de la Flecha de Cristal cuenta
@@ -258,7 +306,7 @@ func _test_erase_and_skip() -> void:
 	_check(pm.misses == 2, "dos fallos antes de rebobinar")
 	var erased := pm.erase_misses_since(B + 1500)
 	_check(erased == 1 and pm.misses == 1, "Cinta: borra solo los fallos del tramo")
-	_check(pm.score == score_before + 100, "y devuelve los puntos que quito")
+	_check(pm.score == score_before - Judgement.SCORES[K.MISS], "y devuelve los puntos que quito (%d -> %d)" % [score_before, pm.score])
 	_check(pm.lane_head(1) == 0, "la nota fallada vuelve a estar viva")
 	_check(pm.erase_all_misses() == 1 and pm.misses == 0, "Distorsion: borra todos")
 

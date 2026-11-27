@@ -4,9 +4,13 @@ extends Node
 ##   1. TouchControls: columnas, varios dedos, botones por encima de carriles
 ##   2. partida: un dedo en una columna llega al PlaybackManager como su carril,
 ##      y el boton II pausa y reanuda
-##   3. roguelike: el circulo de la mejora, con dos toques, manda use_upgrade
+##   3. roguelike: el circulo de la mejora, con un toque, manda use_upgrade
 ##   4. grabacion: tocar un pad graba en su carril
 ##   5. calibracion: cualquier toque cuenta, Volver no
+##   8. Ajustes > Volumen: los tres deslizadores llegan al audio
+##   7. iPhone: la escena se encoge a la zona segura y el menu no tiene SALIR
+##   6. Juego Libre > Jefes: la lista se arrastra con el dedo (sin entrar en un
+##      jefe) y tiene barra a la derecha
 ## Correr: godot --headless --path . res://tests/smoke_touch.tscn
 
 var _failed := false
@@ -31,6 +35,9 @@ func _ready() -> void:
 	await _test_scaled()
 	await _test_slide()
 	await _test_normal_mode()
+	await _test_list_scroll()
+	await _test_iphone()
+	await _test_volume()
 
 	print("SMOKE TEST %s" % ("FAIL" if _failed else "OK"))
 	get_tree().quit(1 if _failed else 0)
@@ -185,18 +192,15 @@ func _test_upgrade() -> void:
 		var uses: int = scene._rogue.uses_left
 		_seen.clear()
 		await _tap(1, circle.get_global_rect().get_center())
-		_check(not ["use_upgrade", true] in _seen, "un toque solo arma la mejora (llego %s)" % str(_seen))
-		_check(circle.armed, "tras un toque, el circulo queda armado")
-		await _tap(1, circle.get_global_rect().get_center())
-		_check(["use_upgrade", true] in _seen, "el segundo toque manda use_upgrade (llego %s)" % str(_seen))
-		_check(scene._rogue.uses_left == uses - 1, "el segundo toque gasta un uso")
+		_check(["use_upgrade", true] in _seen, "un toque manda use_upgrade (llego %s)" % str(_seen))
+		_check(scene._rogue.uses_left == uses - 1, "un toque gasta un uso")
 
 	scene._pm.stop()
 	scene.queue_free()
 	Session.rogue_prepared = null
 	Session.rogue_run = null
 	await _wait()
-	print("[roguelike] el circulo de la mejora se usa con dos toques")
+	print("[roguelike] el circulo de la mejora se usa con un toque")
 
 
 # --- 4 ---
@@ -318,3 +322,121 @@ func _test_scaled() -> void:
 	win.size = Mobile.BASE_SIZE
 	await _wait()
 	print("[escalado] los toques caen en su columna con la interfaz escalada")
+
+
+func _test_list_scroll() -> void:
+	Settings.difficulty = "normal"
+	Session.free_section = "bosses"
+	var scene: Control = load("res://scenes/song_select.tscn").instantiate()
+	add_child(scene)
+	await _wait(5)
+	var scroll: ScrollContainer = scene._scroll
+	var list: VBoxContainer = scene._list
+	var own := RoguePool.load_pool().own_combos()
+	_check(list.get_child_count() == own.size(), "jefes: uno por jefe con cancion (%d de %d)" % [
+		list.get_child_count(), own.size()])
+	var started := [0]
+	for b in list.get_children():
+		_check(not "Sin conexi" in (b as Button).text, "jefes: no sale la cancion de prueba (%s)" % (b as Button).text)
+		(b as Button).pressed.connect(func() -> void: started[0] += 1, CONNECT_DEFERRED)
+		# Que un toque no cambie de escena durante la prueba.
+		for c in (b as Button).pressed.get_connections():
+			if c["callable"].get_method() == "_open_boss_choice":
+				(b as Button).pressed.disconnect(c["callable"])
+	var bar := scroll.get_v_scroll_bar()
+	_check(bar.visible and bar.size.x >= 12.0, "jefes: barra de scroll visible a la derecha (%s)" % str(bar.size))
+	_check(bar.get_global_rect().position.x > list.get_global_rect().end.x - 1.0, "jefes: la barra va a la derecha de la lista")
+
+	# Relleno para que haya que desplazar seguro, sea cual sea la pantalla.
+	for i in 8:
+		var filler := Button.new()
+		filler.custom_minimum_size = Vector2(0, 70)
+		filler.pressed.connect(func() -> void: started[0] += 1)
+		list.add_child(filler)
+	await _wait(3)
+	var p := (list.get_child(0) as Control).get_global_rect().get_center()
+	await _touch(0, p, true)
+	for i in 12:
+		var d := InputEventScreenDrag.new()
+		d.index = 0
+		d.relative = Vector2(0, -20)
+		d.velocity = Vector2(0, -600)
+		p += d.relative
+		d.position = p
+		Input.parse_input_event(d)
+		await _wait(1)
+	await _touch(0, p, false)
+	await _wait(3)
+	_check(scroll.scroll_vertical > 0, "jefes: arrastrar hacia arriba baja la lista (%d)" % scroll.scroll_vertical)
+	_check(started[0] == 0, "jefes: arrastrar no entra en ningun jefe")
+
+	# Un toque sin arrastrar si pulsa el boton.
+	await _wait(30)
+	var target := Vector2.ZERO
+	for c: Control in list.get_children():
+		if scroll.get_global_rect().has_point(c.get_global_rect().get_center()):
+			target = c.get_global_rect().get_center()
+			break
+	await _tap(0, target)
+	await _wait(2)
+	_check(started[0] == 1, "jefes: un toque sin arrastrar entra en el jefe (%d)" % started[0])
+	scene.queue_free()
+	Session.free_section = ""
+	await _wait()
+	print("[juego libre] lista de jefes con barra y arrastre")
+
+
+func _test_iphone() -> void:
+	var was_ios := Mobile.ios
+	Mobile.fake_safe_margins = Vector4(60, 0, 50, 24)
+	Mobile.ios = true
+	var menu: Control = load("res://scenes/main_menu.tscn").instantiate()
+	add_child(menu)
+	Mobile.apply_safe_area()
+	Mobile.fit_to_safe_area(menu)
+	await _wait(3)
+	var view := get_viewport().get_visible_rect()
+	var r := menu.get_global_rect()
+	_check(is_equal_approx(r.position.x, 60.0) and is_equal_approx(r.end.x, view.size.x - 50.0)
+		and is_equal_approx(r.end.y, view.size.y - 24.0), "iPhone: la escena cabe en la zona segura (%s)" % str(r))
+	var salir := false
+	var stack: Array[Node] = [menu]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Button and (n as Button).text == Lang.t("SALIR"):
+			salir = true
+		stack.append_array(n.get_children())
+	_check(not salir, "iPhone: el menu no ensena SALIR")
+	menu.queue_free()
+	Mobile.fake_safe_margins = null
+	Mobile.ios = was_ios
+	Mobile.apply_safe_area()
+	await _wait()
+	print("[iphone] zona segura y sin SALIR")
+
+
+func _test_volume() -> void:
+	var saved := [Settings.master_volume, Settings.music_volume, Settings.menu_volume]
+	var scene: Control = load("res://scenes/settings_scene.tscn").instantiate()
+	add_child(scene)
+	await _wait(3)
+	scene._on_tab_pressed(scene.Tab.VOLUME)
+	await _wait(2)
+	var sliders: Dictionary = scene._volume_sliders
+	_check(sliders.size() == 3, "Volumen: tres deslizadores (%d)" % sliders.size())
+	(sliders["master_volume"] as HSlider).value = 50
+	(sliders["music_volume"] as HSlider).value = 0
+	(sliders["menu_volume"] as HSlider).value = 25
+	_check(is_equal_approx(Settings.master_volume, 0.5), "Volumen General al 50 %%")
+	_check(absf(AudioServer.get_bus_volume_db(0) - linear_to_db(0.5)) < 0.01, "el bus Master baja a la mitad")
+	var music_bus := AudioServer.get_bus_index(SongClock.MUSIC_BUS)
+	_check(AudioServer.get_bus_volume_db(music_bus) <= -79.0, "Musica al 0 %%: el bus de musica en silencio")
+	_check(is_equal_approx(Settings.menu_volume, 0.25), "Musica de inicio al 25 %%")
+	scene.queue_free()
+	Settings.master_volume = saved[0]
+	Settings.music_volume = saved[1]
+	Settings.menu_volume = saved[2]
+	Settings.apply_volumes()
+	Settings.save_settings()
+	await _wait()
+	print("[ajustes] volumen general, musica y musica de inicio")

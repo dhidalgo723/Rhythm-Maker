@@ -1,10 +1,11 @@
 extends Control
 
-## Pantalla de Ajustes, en cuatro apartados:
+## Pantalla de Ajustes, en cinco apartados:
 ##   - Controles: reasignar las teclas de los carriles (principal y secundaria,
 ##     que puede quedar vacia), presets y latencia.
 ##   - Juego e idioma: modo de juego (Facil / Normal / Dificil), ajustar las
 ##     notas al tempo y el idioma del juego.
+##   - Volumen: general, musica de las canciones y musica de los menus.
 ##   - Informacion jefes: reglas del roguelike, puntuacion y habilidades.
 ##   - Informacion mejoras: mejoras de ranura y de flecha y consumibles.
 ## Los textos de informacion salen de InfoText.
@@ -18,11 +19,12 @@ const NAV_GAP := 22
 ## Cuanto baja el texto de Informacion con Av Pag / Re Pag.
 const SCROLL_STEP := 160
 
-enum Tab { CONTROLS, LANGUAGE, BOSSES, UPGRADES }
+enum Tab { CONTROLS, LANGUAGE, VOLUME, BOSSES, UPGRADES }
 
 const TAB_TITLES := {
 	Tab.CONTROLS: "CONTROLES",
 	Tab.LANGUAGE: "JUEGO E IDIOMA",
+	Tab.VOLUME: "VOLUMEN",
 	Tab.BOSSES: "INFORMACIÓN JEFES",
 	Tab.UPGRADES: "INFORMACIÓN MEJORAS",
 }
@@ -52,6 +54,8 @@ var _language_buttons := {}   # codigo de idioma -> boton
 var _difficulty_buttons := {}   # modo de juego -> boton
 var _difficulty_desc: Label
 var _snap_btn: Button
+## Deslizadores de volumen: clave de Settings -> HSlider.
+var _volume_sliders := {}
 ## Por apartado de informacion: {categories, buttons, scroll, text}.
 var _info_views := {}
 
@@ -84,6 +88,7 @@ func _ready() -> void:
 
 	_pages[Tab.CONTROLS] = _build_controls()
 	_pages[Tab.LANGUAGE] = _build_language()
+	_pages[Tab.VOLUME] = _build_volume()
 	for tab in INFO_TABS:
 		_pages[tab] = _build_info(tab)
 	for tab in _pages:
@@ -121,8 +126,8 @@ func _build_tab_row() -> Control:
 	for tab in TAB_TITLES:
 		var b := Button.new()
 		b.text = Lang.t(TAB_TITLES[tab])
-		b.custom_minimum_size = Vector2(230, 40)
-		b.add_theme_font_size_override("font_size", 15)
+		b.custom_minimum_size = Vector2(196, 40)
+		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(_on_tab_pressed.bind(tab))
 		row.add_child(b)
 		_tab_buttons.append(b)
@@ -151,10 +156,12 @@ func _show_tab(tab: Tab) -> void:
 			_tab_buttons[i].remove_theme_color_override("font_color")
 
 
-func _first_of_tab(tab: Tab) -> Button:
+func _first_of_tab(tab: Tab) -> Control:
 	match tab:
 		Tab.LANGUAGE:
 			return _difficulty_buttons[Settings.difficulty]
+		Tab.VOLUME:
+			return _volume_sliders["master_volume"]
 		Tab.BOSSES, Tab.UPGRADES:
 			return (_info_views[tab]["buttons"] as Array)[_last_category[tab]]
 	return _key_buttons[Settings.SLOT_PRIMARY][Lanes.DISPLAY_ORDER[0]]
@@ -250,6 +257,57 @@ func _on_language_chosen(code: String) -> void:
 		return
 	Settings.set_language(code)
 	get_tree().reload_current_scene()
+
+
+# ---------------------------------------------------------------- Volumen
+
+## Volumenes: [clave de Settings, nombre, explicacion].
+const VOLUMES := [
+	["master_volume", "Volumen General", "Todo el juego."],
+	["music_volume", "Volumen de la Música", "Las canciones al jugar, grabar y calibrar."],
+	["menu_volume", "Volumen de la Música de inicio", "El tema que suena en los menús."],
+]
+
+
+func _build_volume() -> Control:
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 6)
+	for v in VOLUMES:
+		var key: String = v[0]
+		var title := _center_label("", 19)
+		box.add_child(title)
+		var slider := HSlider.new()
+		slider.min_value = 0
+		slider.max_value = 100
+		slider.step = 5
+		slider.value = roundf(float(Settings.get(key)) * 100.0)
+		slider.custom_minimum_size = Vector2(520, 36)
+		slider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		slider.value_changed.connect(_on_volume_changed.bind(key, title, v[1]))
+		box.add_child(slider)
+		_volume_sliders[key] = slider
+		var hint := _center_label(Lang.t(v[2]), 13)
+		hint.modulate = Color(1, 1, 1, 0.55)
+		box.add_child(hint)
+		box.add_child(_spacer(8))
+		_volume_title(title, v[1], slider.value)
+	var how := _center_label(Lang.t("Desliza la barra para cambiarlo.") if Mobile.touch
+		else Lang.t("Izquierda / derecha para cambiarlo."), 13)
+	how.modulate = Color(1, 1, 1, 0.55)
+	box.add_child(how)
+	return box
+
+
+func _on_volume_changed(value: float, key: String, title: Label, name_es: String) -> void:
+	Settings.set(key, value / 100.0)
+	Settings.apply_volumes()
+	Settings.save_settings()
+	_volume_title(title, name_es, value)
+
+
+static func _volume_title(label: Label, name_es: String, value: float) -> void:
+	label.text = "%s: %d %%" % [Lang.t(name_es), roundi(value)]
 
 
 # ---------------------------------------------------------------- Controles

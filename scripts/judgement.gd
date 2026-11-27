@@ -3,27 +3,31 @@ extends RefCounted
 
 ## Resultado de un intento de hit, sus ventanas y su puntuacion.
 ##
-## Cuanto mas lejos del momento justo, menos puntos. Las ventanas son las de
-## Friday Night Funkin' (45 / 90 / 135 / 166 ms), que es la referencia que se
-## busca imitar.
+## Cuanto mas lejos del momento justo, menos puntos. Partian de las de Friday
+## Night Funkin' (45 / 90 / 135 / 166 ms); Perfecto se ha ensanchado y Bueno
+## estrechado para que el movil sea mas agradecido.
 
 enum Kind { PERFECT, GOOD, NORMAL, BAD, MISS }
 
 ## Ventanas, en ms de diferencia absoluta entre el toque y la nota.
-const PERFECT_MS := 45.0
-const GOOD_MS := 90.0
+const PERFECT_MS := 60.0
+const GOOD_MS := 80.0
 const NORMAL_MS := 135.0
 const BAD_MS := 165.0
 ## Fuera de esto el toque ya no cuenta para la nota: es Errada.
 const HIT_WINDOW_MS := BAD_MS
 
 const SCORES := {
-	Kind.PERFECT: 350,
-	Kind.GOOD: 200,
-	Kind.NORMAL: 100,
-	Kind.BAD: 50,
-	Kind.MISS: -100,
+	Kind.PERFECT: 300,
+	Kind.GOOD: 250,
+	Kind.NORMAL: 50,
+	Kind.BAD: -20,
+	Kind.MISS: -150,
 }
+
+## Solo estos suman el bonus del combo y lo hacen crecer. Normal y Vaya... cuentan
+## como acierto (la nota se va) pero cortan el combo, como una Errada.
+const KEEPS_COMBO: Array[Kind] = [Kind.PERFECT, Kind.GOOD]
 
 ## Peso de cada nivel en la precision (%).
 const ACCURACY := {
@@ -34,7 +38,7 @@ const ACCURACY := {
 	Kind.MISS: 0.0,
 }
 
-## Bonus maximo por combo que se suma a cada acierto.
+## Bonus maximo por combo que se suma a cada Perfecto o Bueno.
 const COMBO_BONUS_CAP := 50
 
 const NAMES := {
@@ -87,9 +91,13 @@ static func classify_with(delta_ms: float, mult: float, perfect_mult: float) -> 
 
 
 static func score_for(kind: Kind, combo: int) -> int:
-	if kind == Kind.MISS:
+	if not kind in KEEPS_COMBO:
 		return SCORES[kind]
 	return SCORES[kind] + mini(combo, COMBO_BONUS_CAP)
+
+
+static func keeps_combo(kind: Kind) -> bool:
+	return kind in KEEPS_COMBO
 
 
 ## "pronto" / "tarde" para los aciertos que no son perfectos, o "" si no aplica.

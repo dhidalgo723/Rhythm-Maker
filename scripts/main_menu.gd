@@ -20,6 +20,20 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	# Version del juego, abajo a la derecha (application/config/version).
+	var version := Label.new()
+	version.text = Lang.t("Versión %s") % str(ProjectSettings.get_setting("application/config/version", "?"))
+	version.add_theme_font_size_override("font_size", 13)
+	version.add_theme_color_override("font_color", GuiTheme.TEXT_DIM)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	version.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.offset_right = -14
+	version.offset_bottom = -10
+	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(version)
+
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -60,8 +74,10 @@ func _ready() -> void:
 		func() -> void: get_tree().change_scene_to_file(ROGUE_SCENE)))
 	buttons.add_child(_menu_button(Lang.t("AJUSTES"),
 		func() -> void: get_tree().change_scene_to_file(SETTINGS_SCENE)))
-	buttons.add_child(_menu_button(Lang.t("SALIR"),
-		func() -> void: get_tree().quit()))
+	# En el iPhone las apps no se cierran desde dentro (Apple no lo permite).
+	if not Mobile.ios:
+		buttons.add_child(_menu_button(Lang.t("SALIR"),
+			func() -> void: get_tree().quit()))
 
 	var info := Label.new()
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

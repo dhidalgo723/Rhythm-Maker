@@ -32,13 +32,14 @@ func _ready() -> void:
 	_test_modes()
 	_test_snap()
 	_test_full_run()
+	_test_coins_and_penalty()
 
 	print("SMOKE TEST %s" % ("FAIL" if _failed else "OK"))
 	get_tree().quit(1 if _failed else 0)
 
 
-## Los jefes finales con cancion propia la tocan (Techno, Rap, Salsa); los
-## demas, la de prueba sin combinacion.
+## Solo salen jefes finales con cancion propia, y cada uno toca la suya: nunca
+## la de prueba (Sin conexion).
 func _test_combo_songs() -> void:
 	_check(_pool.problems.is_empty(), "pool.json sin problemas: %s" % ", ".join(_pool.problems))
 	var want := {"techno": "coleccionista", "rap": "saxbass", "salsa": "final_salsa", "dubstep": "final_dubstep",
@@ -47,11 +48,13 @@ func _test_combo_songs() -> void:
 	for seed in 400:
 		var run := RogueRun.create(_pool, seed)
 		var final := run.bosses[-1]
-		var expected: String = want.get(final.combo_id, "prueba_jefe")
+		_check(want.has(final.combo_id), "jefe %s sin cancion propia no deberia salir" % final.combo_id)
+		var expected: String = want.get(final.combo_id, "?")
 		_check(final.song_id == expected, "jefe %s: toca %s (deberia %s)" % [final.combo_id, final.song_id, expected])
 		seen[final.combo_id] = true
-	_check(seen.has("techno") and seen.has("rap"), "en 400 partidas salen Techno y Rap")
-	print("[canciones] Techno, Rap y Salsa con su cancion; el resto, la de prueba")
+	_check(seen.size() == want.size(), "en 400 partidas salen los %d jefes con cancion (%s)" % [want.size(), str(seen.keys())])
+	_check(_pool.own_combos() == RoguePool.own_combos_quick(), "own_combos y own_combos_quick coinciden")
+	print("[canciones] solo jefes con cancion propia, cada uno con la suya")
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -69,12 +72,16 @@ func _run() -> RogueRun:
 
 func _test_sequence() -> void:
 	var seq := RogueCatalog.SEQUENCE
-	_check(seq == [Size.SMALL, Size.MEDIUM, Size.MEDIUM, Size.BIG, Size.FINAL],
-		"secuencia: Pequeno, Mediano, Mediano, Grande y Jefe")
+	_check(seq == [Size.SMALL, Size.MEDIUM, Size.MEDIUM, Size.BIG, Size.BIG, Size.FINAL],
+		"secuencia: Pequeno, Mediano, Mediano, Grande, Grande y Jefe")
+	var mins := {Size.SMALL: 60.0, Size.MEDIUM: 65.0, Size.BIG: 70.0, Size.FINAL: 80.0}
+	for size in mins:
+		_check(is_equal_approx(RogueCatalog.min_accuracy_with(size, []), mins[size]),
+			"%s: precision minima del %d%%" % [RogueCatalog.SIZE_NAMES[size], int(mins[size])])
 
 	_check(is_equal_approx(RogueCatalog.MIN_ACCURACY, 70.0), "se pierde por debajo del 70% de precision")
-	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, []), 85.0), "en el Jefe, por debajo del 85%")
-	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, ["cuerdas"]), 75.0),
+	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, []), 80.0), "en el Jefe, por debajo del 80%")
+	_check(is_equal_approx(RogueCatalog.min_accuracy_with(Size.FINAL, ["cuerdas"]), 70.0),
 		"las Cuerdas tambien bajan la del Jefe")
 	# Lo que se pidio para cada tamano: duracion, notas (de prueba) y velocidad.
 	var asked := {
@@ -172,7 +179,7 @@ func _test_prepare() -> void:
 		# las canciones grabadas tienen las que se grabaron.
 		if boss.song_id.begins_with("prueba_"):
 			_check(p.notes == spec["notes"], "cancion %d: %d notas jugables (pide %d)" % [i, p.notes, spec["notes"]])
-		var want := 85.0 if boss.size == Size.FINAL else 70.0
+		var want: float = RogueCatalog.SIZE_MIN_ACCURACY[boss.size]
 		_check(is_equal_approx(p.min_accuracy, want), "cancion %d: precision minima del %d%%" % [i, int(want)])
 		_check(p.rules.miss_limit == 0, "cancion %d: sin limite de fallos (solo cuenta la precision)" % i)
 		_check(p.rules.travel_time_ms == RogueCatalog.travel_ms(boss.size), "cancion %d: velocidad del jefe" % i)
@@ -186,7 +193,7 @@ func _test_consumables() -> void:
 	run.current_boss().abilities.assign(["ventana_estrecha"])
 	run.pending.assign(["cuerdas", "contrato", "ensayo", "grabadora", "cascos_rotos", "soborno"])
 	var p := run.prepare_song()
-	_check(is_equal_approx(p.min_accuracy, 70.0 - 10.0 + 5.0),
+	_check(is_equal_approx(p.min_accuracy, 60.0 - 10.0 + 5.0),
 		"Cuerdas -10%% y Contrato +5%% a la precision minima (%.1f)" % p.min_accuracy)
 	_check(is_equal_approx(p.money_mult, 2.0), "Contrato: dinero x2")
 	var first_note := INF
@@ -241,10 +248,10 @@ func _test_money() -> void:
 	run.current_boss().abilities.clear()
 	var p := run.prepare_song()
 	var perfect_run := run.song_reward(p, {"accuracy": 100.0})
-	var just := run.song_reward(p, {"accuracy": 70.0})
+	var just := run.song_reward(p, {"accuracy": 60.0})
 	_check(perfect_run == RogueCatalog.REWARD_BASE[Size.SMALL] + RogueCatalog.REWARD_BONUS[Size.SMALL],
 		"con un 100%% se cobra todo (%d)" % perfect_run)
-	_check(just == RogueCatalog.REWARD_BASE[Size.SMALL], "justo en el 70%% solo la base (%d)" % just)
+	_check(just == RogueCatalog.REWARD_BASE[Size.SMALL], "justo en el 60%% solo la base (%d)" % just)
 	_check(perfect_run > run.song_reward(p, {"accuracy": 85.0}), "mas precision da mas dinero")
 
 	var coins := PackedInt32Array([0, 0, 0, 25, 0])
@@ -265,9 +272,9 @@ func _test_money() -> void:
 
 	run = _run()
 	p = run.prepare_song()
-	out = run.finish_song(p, {"score": 999999, "misses": 1, "accuracy": 69.9})
-	_check(not out["passed"] and run.state == RogueRun.State.LOST, "por debajo del 70% se pierde")
-	_check(out["boss_index"] == 0 and out["score"] == 999999 and is_equal_approx(out["min_accuracy"], 70.0),
+	out = run.finish_song(p, {"score": 999999, "misses": 1, "accuracy": 59.9})
+	_check(not out["passed"] and run.state == RogueRun.State.LOST, "por debajo del 60% se pierde (Pequeno)")
+	_check(out["boss_index"] == 0 and out["score"] == 999999 and is_equal_approx(out["min_accuracy"], 60.0),
 		"el resultado guarda las cifras de la cancion para el mapa")
 	_check(run.bosses_beaten == 0, "perder no suma jefes superados")
 
@@ -433,6 +440,10 @@ func _test_every_ability() -> void:
 				_check(_has_effect(r, TimedEffect.REVERSE), "Pista Invertida")
 			"camufladas":
 				_check(r.camouflage, "Notas Camufladas")
+				var seen := {}
+				for ms in range(0, 2000, 25):
+					seen[PlayField.camouflaged_at(ms)] = true
+				_check(seen.size() == 2, "Notas Camufladas: parpadean (a ratos normales, a ratos grises)")
 			"silencio":
 				_check(_has_effect(r, TimedEffect.SILENCE), "Silencio")
 			"cuerda_rota":
@@ -660,7 +671,43 @@ func _test_full_run() -> void:
 		if run.state == RogueRun.State.SHOP:
 			visited_shops += 1
 			run.state = RogueRun.State.MAP
-	_check(total == 5, "una partida son 5 canciones")
+	_check(total == 6, "una partida son 6 canciones")
 	_check(run.state == RogueRun.State.WON, "tras %d canciones superadas se gana" % total)
 	_check(visited_shops == total - 1, "hay venta de garaje entre cancion y cancion (%d)" % visited_shops)
 	print("[partida] %d canciones superadas = victoria, con %d visitas a la tienda" % [total, visited_shops])
+
+
+## Fallos al 0,2 %, ventana de Perfecto por monedas y Recargar la tienda.
+func _test_coins_and_penalty() -> void:
+	var run := _run()
+	run.current_boss().abilities.clear()
+	run.money = 0
+	var p := run.prepare_song()
+	_check(is_equal_approx(p.rules.miss_penalty_pct, 0.2), "roguelike: cada fallo resta 0,2 %")
+	_check(is_equal_approx(p.rules.perfect_window_mult, 1.0), "sin monedas, Perfecto normal")
+	run.money = 30
+	p = run.prepare_song()
+	_check(is_equal_approx(p.rules.perfect_window_mult, 1.06), "30 monedas: Perfecto +6%% (%.3f)" % p.rules.perfect_window_mult)
+	_check(is_equal_approx(p.coin_window_bonus, 0.06), "el HUD sabe el bonus de las monedas")
+	run.current_boss().abilities.assign(["ventana_estrecha"])
+	p = run.prepare_song()
+	_check(is_equal_approx(p.rules.perfect_window_mult, 1.06 * 0.5), "Ventana Estrecha se suma al bonus (%.3f)" % p.rules.perfect_window_mult)
+
+	# Recargar: 2 monedas y cajas nuevas.
+	run = _run()
+	run.state = RogueRun.State.SHOP
+	run.money = 3
+	run.roll_offers()
+	var before := str(run.offers)
+	var changed := false
+	_check(run.reroll() == "", "con 3 monedas se puede recargar")
+	_check(run.money == 1, "recargar cuesta 2 monedas (quedan %d)" % run.money)
+	changed = str(run.offers) != before
+	_check(run.reroll() != "" and run.money == 1, "con 1 moneda no se puede recargar")
+	for i in 10:
+		run.money = 2
+		run.reroll()
+		changed = changed or str(run.offers) != before
+	_check(changed, "recargar cambia las cajas")
+	_check(run.offers.size() == 3, "siguen siendo 3 cajas")
+	print("[monedas] fallos al 0,2 %, Perfecto por monedas y Recargar")

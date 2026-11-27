@@ -30,7 +30,13 @@ var hidden_lanes: Array[int] = []
 var fragile_lanes := {}
 
 # --- Ventanas ---
-var perfect_window_mult := 1.0                ## Ventana Estrecha: x0.5
+var perfect_window_mult := 1.0                ## Ventana Estrecha: x0.5; monedas: +0,2% cada una
+
+# --- Precision ---
+## Si es > 0, la precision empieza en 100 y cada nota fallada resta este % (las
+## acertadas a medias, su parte). Es la del roguelike. Si es 0, la normal:
+## aciertos contra notas juzgadas.
+var miss_penalty_pct := 0.0
 
 # --- Riesgo ---
 var risk_free_until_ms := 0.0                 ## Ensayo: los fallos antes de esto no cuentan
@@ -45,7 +51,7 @@ var crescendo_to := 1.0                       ## Crescendo: velocidad al final d
 # --- Visuales de toda la cancion ---
 var wave := false                             ## Pista Ondulada
 var zoom := false                             ## Zoom de Camara
-var camouflage := false                       ## Notas Camufladas
+var camouflage := false                       ## Notas Camufladas: parpadean grises y sin flecha
 var ghost := false                            ## Notas Fantasma
 
 ## Tramos con efecto (ver TimedEffect).

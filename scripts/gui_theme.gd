@@ -38,6 +38,8 @@ const TEXT_ON_KEY := Color("2a1440")
 const OUTLINE := Color("0c0812")
 const BODY_DARK := Color("2a1b3d")
 const BODY_LIGHT := Color("7a4fa0")
+## Ancho de las barras de scroll (grande, para arrastrarlas con el dedo).
+const SCROLLBAR_W := 18
 
 # --- Piezas del atlas ---
 # Cada pieza lleva sus margenes 9-slice [izq, arriba, der, abajo] en pixeles del
@@ -260,10 +262,22 @@ static func build() -> Theme:
 	t.set_icon("grabber_disabled", "HSlider", piece(KNOB_DARK))
 
 	# --- Barras de scroll: el atlas no tiene piezas verticales, se imitan ---
-	t.set_stylebox("scroll", "VScrollBar", _flat(BODY_DARK, 6))
+	# Con margenes: un StyleBoxFlat sin ellos mide 0 de ancho y la barra no se ve.
+	var track := _flat(BODY_DARK, 6)
+	track.content_margin_left = SCROLLBAR_W * 0.5
+	track.content_margin_right = SCROLLBAR_W * 0.5
+	track.border_color = BODY_LIGHT.darkened(0.3)
+	track.set_border_width_all(1)
+	t.set_stylebox("scroll", "VScrollBar", track)
+	t.set_stylebox("scroll_focus", "VScrollBar", track)
 	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		var c := BODY_LIGHT if state == "grabber" else BODY_LIGHT.lightened(0.25)
-		t.set_stylebox(state, "VScrollBar", _flat(c, 6))
+		var g := _flat(c, 6)
+		g.content_margin_top = 12
+		g.content_margin_bottom = 12
+		t.set_stylebox(state, "VScrollBar", g)
+	# Hueco entre la lista y su barra.
+	t.set_constant("separation", "ScrollContainer", 8)
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
 	t.set_stylebox("panel", "TooltipPanel", _flat(BODY_DARK, 4))
 	t.set_color("font_color", "TooltipLabel", TEXT)
